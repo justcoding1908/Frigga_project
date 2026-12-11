@@ -11,7 +11,7 @@ export interface TestAccount {
 }
 
 /** Registers a fresh account and returns an agent that carries its auth cookie. */
-export async function registerAs(app: Express, role: 'user' | 'organizer', name = role): Promise<TestAccount> {
+export async function registerAs(app: Express, role: 'user' | 'organizer', name: string = role): Promise<TestAccount> {
   counter += 1;
   const email = `${role}${counter}-${Date.now()}@test.io`;
   const agent = request.agent(app);
