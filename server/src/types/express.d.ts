@@ -1,4 +1,4 @@
-type Role = 'user' | 'organizer';
+import type { Role } from '../models/User';
 
 declare global {
   namespace Express {
