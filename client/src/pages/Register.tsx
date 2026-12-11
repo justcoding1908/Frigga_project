@@ -1,0 +1,57 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { errorMessage } from '../api/client';
+import type { Role } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+
+export function Register() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' as Role });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await register(form);
+      navigate('/');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="page">
+      <h1>Create an account</h1>
+      <form className="form" onSubmit={onSubmit}>
+        <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        <input
+          type="email"
+          placeholder="Email"
+          value={form.email}
+          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          required
+        />
+        <input
+          type="password"
+          placeholder="Password (8+ characters)"
+          minLength={8}
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          required
+        />
+        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+          <option value="user">I want to find events</option>
+          <option value="organizer">I organize events</option>
+        </select>
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Sign up</button>
+      </form>
+    </div>
+  );
+}
