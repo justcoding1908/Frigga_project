@@ -1,0 +1,118 @@
+import bcrypt from 'bcryptjs';
+import { Booking } from '../models/Booking';
+import { CATEGORIES, Event, type Category } from '../models/Event';
+import { User } from '../models/User';
+
+/** Sample town the demo events are scattered around. Change this to seed somewhere else. */
+export const SEED_CENTER = { name: 'Lonavala, Maharashtra', lat: 18.7546, lng: 73.4062 };
+export const SEED_RADIUS_KM = 15;
+export const SEED_PASSWORD = 'nearbuzz123';
+export const SEED_ACCOUNTS = [
+  { name: 'Maya Kulkarni', email: 'maya.organizer@nearbuzz.test', role: 'organizer' },
+  { name: 'Arjun Desai', email: 'arjun.organizer@nearbuzz.test', role: 'organizer' },
+  { name: 'Priya Shah', email: 'priya.user@nearbuzz.test', role: 'user' },
+] as const;
+
+const TITLES: Record<Category, string[]> = {
+  music: ['Sunset Acoustic Evening', 'Monsoon Jazz Night', 'Open Mic at the Lake'],
+  sports: ['Saturday Football Meetup', 'Hill Trail Run 10K', 'Cricket Under Lights'],
+  food: ['Street Food Crawl', 'Chikki Making Workshop', 'Farm-to-Table Dinner'],
+  arts: ['Watercolour by the Valley', 'Pottery for Beginners', 'Local Artists Showcase'],
+  dance: ['Bollywood Dance Workshop', 'Salsa Social', 'Folk Dance Evening'],
+  books: ['Monthly Book Club', 'Poetry Reading Circle', 'Kids Storytime'],
+  community: ['Lake Clean-up Drive', 'Neighbourhood Potluck', 'Tree Planting Morning'],
+  education: ['Intro to Photography', 'First Aid Basics', 'Coding for Teens'],
+  market: ['Weekend Farmers Market', 'Handmade Crafts Bazaar', 'Flea Market Sunday'],
+  other: ['Stargazing Night', 'Board Games Café Meetup', 'Heritage Walk'],
+};
+
+/** Deterministic PRNG (mulberry32) so every run produces the same demo data. */
+function rng(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface SeedEvent {
+  title: string;
+  description: string;
+  category: Category;
+  startsAt: Date;
+  endsAt: Date;
+  lat: number;
+  lng: number;
+  address: string;
+  capacity: number;
+  seatsBooked: number;
+  organizerIndex: 0 | 1;
+}
+
+/** Builds ~25 upcoming events within SEED_RADIUS_KM of SEED_CENTER: at least 2 per category, 4 nearly full. */
+export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
+  const random = rng(20261211);
+  const kmPerDegLat = 111.32;
+  const kmPerDegLng = kmPerDegLat * Math.cos((SEED_CENTER.lat * Math.PI) / 180);
+
+  const categories: Category[] = [];
+  for (let i = 0; i < count; i++) categories.push(CATEGORIES[i % CATEGORIES.length]!);
+
+  return categories.map((category, i) => {
+    // Uniform point in a disc; keep a small margin inside the radius.
+    const r = (SEED_RADIUS_KM - 0.5) * Math.sqrt(random());
+    const theta = random() * 2 * Math.PI;
+    const lat = SEED_CENTER.lat + (r * Math.cos(theta)) / kmPerDegLat;
+    const lng = SEED_CENTER.lng + (r * Math.sin(theta)) / kmPerDegLng;
+
+    const day = 1 + Math.floor(random() * 30);
+    const hour = 9 + Math.floor(random() * 11); // 09:00–19:00
+    const startsAt = new Date(now);
+    startsAt.setDate(startsAt.getDate() + day);
+    startsAt.setHours(hour, 0, 0, 0);
+    const endsAt = new Date(startsAt.getTime() + (1 + Math.floor(random() * 4)) * 3600_000);
+
+    const capacity = 10 + Math.floor(random() * 141); // 10–150
+    const nearlyFull = i % 6 === 2; // indexes 2, 8, 14, 20 -> 4 events
+    const seatsBooked = nearlyFull ? capacity - (1 + (i % 2)) : 0; // 1–2 seats left
+
+    const titles = TITLES[category];
+    const title = titles[Math.floor(i / CATEGORIES.length) % titles.length]!;
+
+    return {
+      title,
+      description: `${title} near ${SEED_CENTER.name.split(',')[0]}. Demo event created by the seed script.`,
+      category,
+      startsAt,
+      endsAt,
+      lat: Math.round(lat * 1e6) / 1e6,
+      lng: Math.round(lng * 1e6) / 1e6,
+      address: `${(r).toFixed(1)} km from ${SEED_CENTER.name.split(',')[0]} centre`,
+      capacity,
+      seatsBooked,
+      organizerIndex: (i % 2) as 0 | 1,
+    };
+  });
+}
+
+/** Wipes users, events and bookings, then inserts the demo data. Assumes mongoose is connected. */
+export async function seedDatabase(now = new Date()) {
+  await Promise.all([Booking.deleteMany({}), Event.deleteMany({}), User.deleteMany({})]);
+  await Promise.all([User.init(), Event.init(), Booking.init()]);
+
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const users = await User.insertMany(SEED_ACCOUNTS.map((a) => ({ ...a, passwordHash })));
+  const organizers = users.filter((u) => u.role === 'organizer');
+
+  const events = await Event.insertMany(
+    buildSeedEvents(now).map(({ lat, lng, organizerIndex, ...e }) => ({
+      ...e,
+      location: { type: 'Point', coordinates: [lng, lat] },
+      organizer: organizers[organizerIndex]!._id,
+    })),
+  );
+
+  return { users, events };
+}
