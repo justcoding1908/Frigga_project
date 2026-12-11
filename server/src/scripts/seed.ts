@@ -6,6 +6,13 @@ async function main() {
   if (env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed: NODE_ENV is production. The seed wipes users, events and bookings.');
   }
+  const isLocal = /^mongodb:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(env.MONGO_URI);
+  if (!isLocal && !process.argv.includes('--force')) {
+    throw new Error(
+      'Refusing to seed a non-local MONGO_URI: the seed wipes users, events and bookings.\n' +
+        'If this is a disposable dev database, run: npm run seed -- --force',
+    );
+  }
 
   await connectDb(env.MONGO_URI);
   console.log(`Seeding ${env.MONGO_URI.replace(/\/\/[^@]*@/, '//***@')} …`);

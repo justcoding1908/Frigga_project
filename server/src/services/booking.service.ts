@@ -11,40 +11,49 @@ const isDuplicateKey = (err: unknown) =>
 /**
  * Books a seat without ever exceeding capacity, even under concurrent requests.
  *
- * 1. Insert the active booking. The partial unique index makes a second active booking
- *    by the same user fail with a duplicate key -> "Already booked".
- * 2. Claim a seat with a single conditional update (seatsBooked < capacity). MongoDB applies
+ * 1. Claim a seat with a single conditional update (seatsBooked < capacity). MongoDB applies
  *    the check and the increment atomically on the document, so parallel requests can't
  *    both take the last seat.
- * 3. If no seat was claimed, remove the booking from step 1 -> "No seats left".
+ * 2. Insert the active booking. The partial unique index makes a second active booking by the
+ *    same user fail with a duplicate key -> "Already booked".
+ * 3. If the insert fails for any reason, give the seat back.
+ *
+ * Because an active booking only ever exists after its seat was claimed, a cancel (which
+ * releases one seat per active booking it flips) can never free a seat that wasn't taken.
  */
 export async function bookSeat(eventId: string, userId: string): Promise<{ booking: BookingDoc; seatsLeft: number }> {
-  const event = await Event.findById(eventId).select('organizer startsAt capacity seatsBooked');
+  const event = await Event.findById(eventId).select('organizer startsAt');
   if (!event) throw notFound('Event not found');
   if (String(event.organizer) === userId) throw badRequest('You cannot book your own event');
   if (event.startsAt <= new Date()) throw badRequest('This event has already started');
-  if (event.seatsBooked >= event.capacity) throw conflict(NO_SEATS_LEFT);
-
-  let booking: BookingDoc;
-  try {
-    booking = await Booking.create({ event: event._id, user: userId, status: 'active' });
-  } catch (err) {
-    if (isDuplicateKey(err)) throw conflict(ALREADY_BOOKED);
-    throw err;
-  }
+  if (await Booking.exists({ event: event._id, user: userId, status: 'active' })) throw conflict(ALREADY_BOOKED);
 
   const claimed = await Event.findOneAndUpdate(
     { _id: event._id, $expr: { $lt: ['$seatsBooked', '$capacity'] } },
     { $inc: { seatsBooked: 1 } },
     { new: true, projection: { capacity: 1, seatsBooked: 1 } },
   );
-
   if (!claimed) {
-    await Booking.deleteOne({ _id: booking._id });
+    if (!(await Event.exists({ _id: event._id }))) throw notFound('Event not found');
     throw conflict(NO_SEATS_LEFT);
   }
 
-  return { booking, seatsLeft: claimed.capacity - claimed.seatsBooked };
+  try {
+    const booking = await Booking.create({ event: event._id, user: userId, status: 'active' });
+    return { booking, seatsLeft: claimed.capacity - claimed.seatsBooked };
+  } catch (err) {
+    await releaseSeat(event._id);
+    if (isDuplicateKey(err)) throw conflict(ALREADY_BOOKED);
+    throw err;
+  }
+}
+
+async function releaseSeat(eventId: unknown) {
+  return Event.findOneAndUpdate(
+    { _id: eventId, seatsBooked: { $gt: 0 } },
+    { $inc: { seatsBooked: -1 } },
+    { new: true, projection: { capacity: 1, seatsBooked: 1 } },
+  );
 }
 
 /**
@@ -63,11 +72,6 @@ export async function cancelBooking(eventId: string, userId: string): Promise<{ 
   );
   if (!cancelled) throw notFound('No active booking for this event');
 
-  const released = await Event.findOneAndUpdate(
-    { _id: event._id, seatsBooked: { $gt: 0 } },
-    { $inc: { seatsBooked: -1 } },
-    { new: true, projection: { capacity: 1, seatsBooked: 1 } },
-  );
-
+  const released = await releaseSeat(event._id);
   return { seatsLeft: released ? released.capacity - released.seatsBooked : 0 };
 }

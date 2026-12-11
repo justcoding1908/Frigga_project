@@ -24,7 +24,7 @@ describe('seed data', () => {
     for (const c of CATEGORIES) expect(events.filter((e) => e.category === c).length).toBeGreaterThanOrEqual(2);
     const nearlyFull = events.filter((e) => e.capacity - e.seatsBooked <= 2);
     expect(nearlyFull).toHaveLength(4);
-    for (const e of nearlyFull) expect(e.capacity - e.seatsBooked).toBeGreaterThanOrEqual(1);
+    expect(nearlyFull.map((e) => e.capacity - e.seatsBooked)).toEqual([1, 2, 1, 2]);
   });
 
   it('is deterministic', () => {

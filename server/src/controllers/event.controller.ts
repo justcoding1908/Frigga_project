@@ -77,6 +77,7 @@ export async function updateEvent(req: Request, res: Response) {
   const { id } = req.valid!.params as IdParams;
   const { lat, lng, ...fields } = req.valid!.body as UpdateEventBody;
   const event = await findOwnedEvent(id, req.user!.id);
+  if (event.startsAt <= new Date()) throw badRequest('Events that have started cannot be edited');
 
   const startsAt = fields.startsAt ?? event.startsAt;
   const endsAt = fields.endsAt ?? event.endsAt;
@@ -94,7 +95,8 @@ export async function updateEvent(req: Request, res: Response) {
   const updated = await Event.findOneAndUpdate(guard, { $set }, { new: true, runValidators: true });
   if (!updated) {
     const current = await Event.findById(id).select('seatsBooked');
-    throw conflict(`Capacity cannot be lower than seats already booked (${current?.seatsBooked ?? 0})`);
+    if (!current) throw notFound('Event not found');
+    throw conflict(`Capacity cannot be lower than seats already booked (${current.seatsBooked})`);
   }
   res.json({ event: updated });
 }

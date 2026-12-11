@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { CATEGORIES } from '../models/Event';
 
-const lat = z.coerce.number().min(-90).max(90);
-const lng = z.coerce.number().min(-180).max(180);
+// Query strings: reject empty values instead of letting `lat=` coerce to 0.
+const queryNumber = z.union([z.number(), z.string().trim().min(1, 'Required').pipe(z.coerce.number())]);
+const lat = queryNumber.pipe(z.number().min(-90).max(90));
+const lng = queryNumber.pipe(z.number().min(-180).max(180));
 
 const eventFields = {
   title: z.string().trim().min(3).max(120),

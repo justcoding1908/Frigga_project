@@ -76,7 +76,8 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
 
     const capacity = 10 + Math.floor(random() * 141); // 10–150
     const nearlyFull = i % 6 === 2; // indexes 2, 8, 14, 20 -> 4 events
-    const seatsBooked = nearlyFull ? capacity - (1 + (i % 2)) : 0; // 1–2 seats left
+    const seatsLeft = 1 + (Math.floor(i / 6) % 2); // alternates 1, 2, 1, 2
+    const seatsBooked = nearlyFull ? capacity - seatsLeft : 0;
 
     const titles = TITLES[category];
     const title = titles[Math.floor(i / CATEGORIES.length) % titles.length]!;

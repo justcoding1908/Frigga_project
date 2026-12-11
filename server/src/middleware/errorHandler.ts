@@ -39,6 +39,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: 'Malformed JSON' });
     return;
   }
+  // Other body-parser errors (e.g. 413 payload too large) carry a safe status and message.
+  const httpLike = err as { expose?: boolean; status?: number; message?: string } | null;
+  if (httpLike?.expose && typeof httpLike.status === 'number' && httpLike.status >= 400 && httpLike.status < 500) {
+    res.status(httpLike.status).json({ error: httpLike.message ?? 'Bad request' });
+    return;
+  }
 
   if (process.env.NODE_ENV !== 'test') console.error(err);
   res.status(500).json({ error: 'Internal server error' });
