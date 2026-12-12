@@ -119,4 +119,21 @@ describe('events CRUD', () => {
     expect(res.body.events.map((e: { title: string }) => e.title).sort()).toEqual(['Open Mic Night', 'Second']);
     expect((await user.agent.get('/api/events/mine')).status).toBe(403);
   });
+
+  it('leaves ended events out of search by default', async () => {
+    const hour = 3_600_000;
+    // Created in the future, then moved: the API won't create an event in the past.
+    const create = async (title: string, startsInHours: number, endsInHours: number) => {
+      const { body } = await organizer.agent.post('/api/events').send({ ...validEvent(), title });
+      const times = { startsAt: new Date(Date.now() + startsInHours * hour), endsAt: new Date(Date.now() + endsInHours * hour) };
+      await Event.updateOne({ _id: body.event.id }, times);
+    };
+    await create('Ended', -3, -1);
+    await create('In progress', -1, 1);
+    await create('Upcoming', 24, 26);
+
+    const res = await request(app).get('/api/events').query({ lat: 18.7546, lng: 73.4062 });
+    // An event already under way is left out too: it can no longer be booked.
+    expect(res.body.events.map((e: { title: string }) => e.title)).toEqual(['Upcoming']);
+  });
 });
