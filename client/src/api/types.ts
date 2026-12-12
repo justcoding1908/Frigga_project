@@ -79,6 +79,8 @@ export interface Checkout {
   amount: number;
   currency: string;
   keyId: string;
+  /** How long the seat is still held. */
+  expiresInSeconds: number;
 }
 
 export interface PaymentProof {

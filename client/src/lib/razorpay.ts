@@ -1,8 +1,10 @@
 import type { Checkout, PaymentProof } from '../api/types';
 
 const SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
-// Shorter than the server's 10-minute seat hold, so nobody pays for a released seat.
-const TIMEOUT_SECONDS = 8 * 60;
+const MAX_TIMEOUT_SECONDS = 8 * 60;
+
+/** Closes the window a minute before the seat hold ends, so nobody pays for a released seat. */
+export const windowTimeout = (holdSeconds: number) => Math.min(MAX_TIMEOUT_SECONDS, Math.max(30, holdSeconds - 60));
 
 interface RazorpayOptions {
   key: string;
@@ -57,7 +59,7 @@ export async function openCheckout(
       name: 'NearBuzz',
       description: details.description,
       prefill: { name: details.name, email: details.email },
-      timeout: TIMEOUT_SECONDS,
+      timeout: windowTimeout(checkout.expiresInSeconds),
       handler: ({ razorpay_order_id, razorpay_payment_id, razorpay_signature }) =>
         resolve({ razorpay_order_id, razorpay_payment_id, razorpay_signature }),
       modal: { ondismiss: () => resolve(null) },

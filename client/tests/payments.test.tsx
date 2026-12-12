@@ -34,7 +34,7 @@ const paid: MyBooking = {
   amountPaid: 250,
   event,
 };
-const checkout = { orderId: 'order_1', amount: 25_000, currency: 'INR', keyId: 'rzp_test_x' };
+const checkout = { orderId: 'order_1', amount: 25_000, currency: 'INR', keyId: 'rzp_test_x', expiresInSeconds: 600 };
 const proof = { razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'sig' };
 
 function mockApi(bookings: MyBooking[] = []) {
@@ -78,6 +78,24 @@ describe('paying for a ticket', () => {
 
     await waitFor(() => expect(api.abandon).toHaveBeenCalledWith('e1'));
     expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('gives the seat back when the payment window cannot load', async () => {
+    const api = mockApi();
+    vi.spyOn(checkoutWindow, 'openCheckout').mockRejectedValue(new Error('Could not load the payment window'));
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={event} />, { user: makeUser() });
+
+    await user.click(await bookButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the payment window');
+    expect(api.abandon).toHaveBeenCalledWith('e1');
+  });
+
+  it('closes the payment window before the seat hold ends', () => {
+    expect(checkoutWindow.windowTimeout(600)).toBe(480);
+    expect(checkoutWindow.windowTimeout(200)).toBe(140);
+    expect(checkoutWindow.windowTimeout(10)).toBe(30);
   });
 
   it('explains what happens to the money when confirming fails', async () => {

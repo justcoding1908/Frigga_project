@@ -24,6 +24,8 @@ const bookingSchema = new Schema(
     paymentId: { type: String },
     refundStatus: { type: String, enum: REFUND_STATUSES, default: 'none' },
     refundLockedUntil: { type: Date },
+    // Set once a released hold no longer needs checking for a late payment.
+    lateCheckDone: { type: Boolean },
   },
   {
     timestamps: true,
@@ -33,6 +35,7 @@ const bookingSchema = new Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.refundLockedUntil;
+        delete ret.lateCheckDone;
         return ret;
       },
     },

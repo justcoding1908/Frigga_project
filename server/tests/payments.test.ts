@@ -185,6 +185,32 @@ describe('paid tickets', () => {
     expect(await seatsTaken()).toBe(2);
   });
 
+  it('will not let an old order buy at an old price', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    await user.agent.delete(`/api/events/${eventId}/checkout`);
+    await organizer.agent.patch(`/api/events/${eventId}`).send({ price: 500 });
+
+    expect((await confirm(user, gateway.pay(orderId, 25_000))).status).toBe(409);
+    expect(gateway.refund).toHaveBeenCalledTimes(1);
+    expect(await seatsTaken()).toBe(0);
+  });
+
+  it('copes with losing the capture race to a sweep', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    const proof = gateway.pay(orderId, 25_000, 'authorized');
+    gateway.capture.mockImplementationOnce(async (id) => {
+      gateway.payments.get(id)!.status = 'captured';
+      throw new Error('already captured');
+    });
+    expect((await confirm(user, proof)).status).toBe(200);
+  });
+
+  it('limits how often one account can start a checkout', async () => {
+    for (let i = 0; i < 20; i += 1) expect((await checkout(user)).status).toBe(201);
+    expect((await checkout(user)).status).toBe(429);
+    expect((await checkout(other)).status).toBe(201);
+  });
+
   it('finds a late payment even if the browser never reports it', async () => {
     const { orderId } = (await checkout(user)).body.checkout;
     await expireHolds();
@@ -236,6 +262,71 @@ describe('paid tickets', () => {
     const mine = (await user.agent.get('/api/bookings/me')).body;
     expect(mine.bookings).toHaveLength(0);
     expect(mine.refunds).toMatchObject([{ eventTitle: 'Jazz Night', refundStatus: 'refunded' }]);
+  });
+
+  it('never offers an order that was already paid', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    gateway.pay(orderId, 25_000);
+
+    expect((await checkout(user)).status).toBe(409);
+    expect((await Booking.findOne())!.status).toBe('active');
+    expect(await seatsTaken()).toBe(1);
+  });
+
+  it('gives the last seat once when confirmation and a sweep see a late payment together', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    await expireHolds();
+    await sweepPayments();
+    await Event.updateOne({ _id: eventId }, { seatsBooked: 1 });
+    const proof = gateway.pay(orderId, 25_000);
+
+    const [res] = await Promise.all([confirm(user, proof), sweepPayments()]);
+
+    expect(res.status).toBe(200);
+    expect(gateway.refund).not.toHaveBeenCalled();
+    expect(await seatsTaken()).toBe(2);
+  });
+
+  it('still checks a released hold once after a long outage', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    await expireHolds();
+    await sweepPayments();
+    await Booking.updateMany({}, { holdExpiresAt: new Date(Date.now() - 3 * 3600_000) });
+    gateway.pay(orderId, 25_000);
+    await sweepPayments();
+
+    expect((await Booking.findOne())!.status).toBe('active');
+  });
+
+  it('frees the seat if the order cannot be created, so a retry works', async () => {
+    gateway.createOrder.mockRejectedValueOnce(new Error('provider down'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect((await checkout(user)).status).toBe(500);
+    expect(await seatsTaken()).toBe(0);
+    expect((await checkout(user)).status).toBe(201);
+  });
+
+  it('finishes a refund later when deleting an event could not', async () => {
+    await buy(user);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    gateway.refund.mockRejectedValueOnce(new Error('provider down'));
+    expect((await organizer.agent.delete(`/api/events/${eventId}`)).status).toBe(204);
+    expect((await Booking.findOne())!.refundStatus).toBe('pending');
+
+    await Booking.updateMany({}, { refundLockedUntil: new Date(0) });
+    await sweepPayments();
+    expect((await Booking.findOne())!.refundStatus).toBe('refunded');
+  });
+
+  it('refunds money that arrives after the event was deleted', async () => {
+    const { orderId } = (await checkout(user)).body.checkout;
+    await organizer.agent.delete(`/api/events/${eventId}`);
+    gateway.pay(orderId, 25_000);
+    await sweepPayments();
+
+    expect(gateway.refund).toHaveBeenCalledTimes(1);
+    expect((await Booking.findOne())!.refundStatus).toBe('refunded');
   });
 
   it('says payments are not set up when there are no keys', async () => {

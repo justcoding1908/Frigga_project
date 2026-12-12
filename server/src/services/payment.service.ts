@@ -8,6 +8,8 @@ import { claimSeat, releaseSeat } from './seats';
 
 const REFUND_LOCK_MS = 2 * 60_000;
 const PAID_STATUSES = ['authorized', 'captured'];
+/** Most released holds asked about in one sweep. */
+const RECHECK_BATCH = 50;
 
 const notConfigured = () => new HttpError(503, 'Payments are not set up on this server');
 
@@ -57,11 +59,35 @@ async function activate(filter: FilterQuery<BookingAttrs>, paymentId: string) {
   }));
 }
 
+/** Confirmation and a sweep can capture the same payment at once: losing that race is fine. */
+async function capture(payment: RazorpayPayment) {
+  try {
+    await razorpay.capture(payment.id, payment.amount);
+  } catch (err) {
+    if ((await razorpay.fetchPayment(payment.id)).status !== 'captured') throw err;
+  }
+}
+
+const settling = new Map<string, Promise<void>>();
+
 /**
- * Applies a successful payment to its booking. Used by checkout confirmation and by the
- * sweeps, possibly at the same time, so every change is conditional.
+ * Applies a successful payment to its booking. Confirmation and the sweeps can arrive at once,
+ * so calls for one booking run one after another: otherwise one could refund a payment while
+ * another is halfway through booking the seat. This covers a single server process; the
+ * conditional updates below still protect seats and money if there are ever several.
  */
-async function settle(bookingId: unknown, payment: RazorpayPayment): Promise<void> {
+function settle(bookingId: unknown, payment: RazorpayPayment): Promise<void> {
+  const key = String(bookingId);
+  const run = (settling.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => settleNow(bookingId, payment));
+  settling.set(key, run);
+  const forget = () => {
+    if (settling.get(key) === run) settling.delete(key);
+  };
+  run.then(forget, forget);
+  return run;
+}
+
+async function settleNow(bookingId: unknown, payment: RazorpayPayment): Promise<void> {
   const booking = await Booking.findById(bookingId);
   if (!booking) return;
   if (payment.order_id !== booking.orderId || payment.amount !== booking.amountPaid * 100) {
@@ -69,9 +95,9 @@ async function settle(bookingId: unknown, payment: RazorpayPayment): Promise<voi
   }
   // A payment already recorded has been dealt with.
   if (booking.paymentId) return;
-  if (payment.status === 'authorized') await razorpay.capture(payment.id, payment.amount);
+  if (payment.status === 'authorized') await capture(payment);
 
-  const event = await Event.findById(booking.event).select('startsAt');
+  const event = await Event.findById(booking.event).select('startsAt price');
 
   if (booking.status === 'pending') {
     try {
@@ -87,13 +113,14 @@ async function settle(bookingId: unknown, payment: RazorpayPayment): Promise<voi
       return refundUnusable(booking, payment.id);
     }
     // Someone else changed it first: look again.
-    return settle(bookingId, payment);
+    return settleNow(bookingId, payment);
   }
 
   if (booking.status !== 'cancelled') return;
 
-  // Paid after the hold was released: book again if there is still a seat, otherwise refund.
-  if (event && event.startsAt > new Date() && (await claimSeat(event._id))) {
+  // Paid after the hold was released: book again if there is still a seat at the price paid,
+  // otherwise refund. The price check stops an old order being used to buy at an old price.
+  if (event && event.startsAt > new Date() && (await claimSeat(event._id, { price: booking.amountPaid }))) {
     try {
       if (await activate({ _id: booking._id, status: 'cancelled', paymentId: null }, payment.id)) return;
       await releaseSeat(event._id);
@@ -135,19 +162,27 @@ export async function releaseExpiredHolds(filter: FilterQuery<BookingAttrs> = {}
   }
 }
 
-/** Looks for money that arrived after a hold was released, for a while after its expiry. */
+/**
+ * Looks for money that arrived after a hold was released. Each one is asked about for a while
+ * after its expiry, and at least once after that, so an outage can't make us forget it.
+ */
 async function recheckReleasedHolds() {
-  const since = new Date(Date.now() - LATE_PAYMENT_WINDOW_MINUTES * 60_000);
+  const windowStart = new Date(Date.now() - LATE_PAYMENT_WINDOW_MINUTES * 60_000);
   const released = await Booking.find({
     status: 'cancelled',
     paymentId: null,
     orderId: { $ne: null },
-    holdExpiresAt: { $gt: since },
-  });
+    lateCheckDone: { $ne: true },
+  })
+    .sort({ holdExpiresAt: -1 })
+    .limit(RECHECK_BATCH);
   for (const booking of released) {
     try {
       const paid = (await razorpay.orderPayments(booking.orderId!)).find((p) => PAID_STATUSES.includes(p.status));
       if (paid) await settle(booking._id, paid);
+      else if (!(booking.holdExpiresAt && booking.holdExpiresAt > windowStart)) {
+        await Booking.updateOne({ _id: booking._id }, { $set: { lateCheckDone: true } });
+      }
     } catch (err) {
       console.error(`Late payment check for ${String(booking._id)} failed:`, (err as Error).message);
     }
@@ -158,8 +193,9 @@ async function recheckReleasedHolds() {
 export async function sweepPayments(): Promise<void> {
   if (!razorpay.isConfigured()) return;
   await releaseExpiredHolds();
-  await recheckReleasedHolds();
+  // Refunds before the late-payment checks, so a pile of released holds can't delay them.
   for (const { _id } of await Booking.find({ refundStatus: 'pending' }).select('_id')) await processRefund(_id);
+  await recheckReleasedHolds();
 }
 
 function checkoutDetails(booking: BookingDoc) {
@@ -168,6 +204,8 @@ function checkoutDetails(booking: BookingDoc) {
     amount: booking.amountPaid * 100,
     currency: 'INR' as const,
     keyId: razorpay.keyId(),
+    // A duration, not a time, so the buyer's clock doesn't matter.
+    expiresInSeconds: Math.max(0, Math.floor((booking.holdExpiresAt!.getTime() - Date.now()) / 1000)),
   };
 }
 
@@ -187,6 +225,12 @@ export async function startCheckout(eventId: string, userId: string) {
   const pending = existing[0];
   if (pending) {
     if (!pending.orderId) throw conflict('Checkout is already starting. Try again in a moment.');
+    // It may have been paid without us hearing: never offer a paid order again.
+    const paid = (await razorpay.orderPayments(pending.orderId)).find((p) => PAID_STATUSES.includes(p.status));
+    if (paid) {
+      await settle(pending._id, paid);
+      throw conflict('Your earlier payment went through. Check My Bookings.');
+    }
     return checkoutDetails(pending);
   }
 
