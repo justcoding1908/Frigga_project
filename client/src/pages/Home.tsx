@@ -1,48 +1,141 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api, errorMessage } from '../api/client';
-import type { EventItem, EventsPage } from '../api/types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { errorMessage } from '../api/client';
+import { EventList } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
+import { SearchFilters, type FilterValues } from '../components/SearchFilters';
 import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
+import { useSearchEvents } from '../hooks/queries';
+import { dateToIso } from '../lib/dates';
+
+function num(value: string | null, fallback: number): number {
+  if (value === null || value.trim() === '') return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 export function Home() {
-  const [center, setCenter] = useState(DEFAULT_CENTER);
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  // The URL is the source of truth, so a search can be shared and survives a reload.
+  const [params, setParams] = useSearchParams();
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
-  // Use the browser's location if the person allows it.
+  const lat = num(params.get('lat'), DEFAULT_CENTER.lat);
+  const lng = num(params.get('lng'), DEFAULT_CENTER.lng);
+  const radiusKm = Math.min(100, Math.max(1, num(params.get('radiusKm'), DEFAULT_RADIUS_KM)));
+  const category = params.get('category') ?? '';
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+
+  const search = useMemo(() => {
+    // Only a future start date is sent. Without it the server uses "now", so choosing today
+    // (or a past date) can't bring back events that have already started.
+    const fromIso = dateToIso(from, 'start');
+    const toIso = dateToIso(to, 'end');
+    return {
+      lat,
+      lng,
+      radiusKm,
+      ...(category ? { category } : {}),
+      ...(fromIso && new Date(fromIso) > new Date() ? { from: fromIso } : {}),
+      ...(toIso ? { to: toIso } : {}),
+    };
+  }, [lat, lng, radiusKm, category, from, to]);
+
+  // The location callback can run long after the click, so it must read the latest URL
+  // params, and must do nothing if the page has been left.
+  const latestParams = useRef(params);
+  latestParams.current = params;
+  const mounted = useRef(true);
   useEffect(() => {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => undefined,
-      { timeout: 5000 },
-    );
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
-  useEffect(() => {
-    setError(null);
-    api
-      .get<EventsPage>('/events', { params: { ...center, radiusKm: DEFAULT_RADIUS_KM, limit: 50 } })
-      .then((res) => setEvents(res.data.events))
-      .catch((err) => setError(errorMessage(err)));
-  }, [center]);
+  const query = useSearchEvents(search);
+  const events = query.data?.pages.flatMap((p) => p.events) ?? [];
+
+  function update(patch: Record<string, string | undefined>) {
+    const next = new URLSearchParams(latestParams.current);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined || value === '') next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next, { replace: true });
+  }
+
+  function onFilterChange(patch: Partial<FilterValues>) {
+    // Only touch the keys that were actually changed ('' clears a filter).
+    const changes: Record<string, string> = {};
+    if (patch.radiusKm !== undefined) changes.radiusKm = String(patch.radiusKm);
+    if (patch.category !== undefined) changes.category = patch.category;
+    if (patch.from !== undefined) changes.from = patch.from;
+    if (patch.to !== undefined) changes.to = patch.to;
+    update(changes);
+  }
+
+  function useMyLocation() {
+    if (!navigator.geolocation) {
+      setLocationError('Your browser does not support location.');
+      return;
+    }
+    setLocating(true);
+    setLocationError(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        if (!mounted.current) return;
+        setLocating(false);
+        update({ lat: pos.coords.latitude.toFixed(5), lng: pos.coords.longitude.toFixed(5) });
+      },
+      () => {
+        setLocating(false);
+        setLocationError('Could not get your location. Check your browser permissions.');
+      },
+      { timeout: 8000 },
+    );
+  }
 
   return (
     <div className="page">
       <h1>Events near you</h1>
-      <p className="muted">
-        Upcoming events within {DEFAULT_RADIUS_KM} km. Search filters are coming in the next iteration.
-      </p>
-      {error && <p className="error">{error}</p>}
-      <EventMap center={center} radiusKm={DEFAULT_RADIUS_KM} events={events} />
-      <ul>
-        {events.map((e) => (
-          <li key={e.id}>
-            <Link to={`/events/${e.id}`}>{e.title}</Link> · {e.category} · {e.distanceKm} km ·{' '}
-            {e.seatsLeft > 0 ? `${e.seatsLeft} seats left` : 'No seats left'}
-          </li>
-        ))}
-      </ul>
+      <div className="page-grid with-sidebar">
+        <SearchFilters
+          values={{ radiusKm, category, from, to }}
+          onChange={onFilterChange}
+          onUseLocation={useMyLocation}
+          locating={locating}
+          locationError={locationError}
+        />
+        <div className="results-grid">
+          <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} />
+          <div>
+            {query.isError && (
+              <p className="alert alert-error" role="alert">
+                {errorMessage(query.error)}
+              </p>
+            )}
+            {query.isPending && <p className="muted">Loading events…</p>}
+            {query.isSuccess && events.length === 0 && (
+              <p className="empty">No upcoming events match these filters. Try a wider radius or different dates.</p>
+            )}
+            {events.length > 0 && <EventList events={events} />}
+            {query.hasNextPage && (
+              <p style={{ textAlign: 'center', marginTop: 'var(--space-4)' }}>
+                <button
+                  type="button"
+                  className={`btn btn-secondary${query.isFetchingNextPage ? ' is-loading' : ''}`}
+                  disabled={query.isFetchingNextPage}
+                  onClick={() => void query.fetchNextPage()}
+                >
+                  Load more
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { safeNext } from '../lib/nextPath';
 
 export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' as Role });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export function Register() {
     setError(null);
     try {
       await register(form);
-      navigate('/');
+      navigate(safeNext(params.get('next')), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -29,9 +31,10 @@ export function Register() {
     <div className="page">
       <h1>Create an account</h1>
       <form className="form" onSubmit={onSubmit}>
-        <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        <input aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <input
           type="email"
+          aria-label="Email"
           placeholder="Email"
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -39,18 +42,25 @@ export function Register() {
         />
         <input
           type="password"
+          aria-label="Password"
           placeholder="Password (8+ characters)"
           minLength={8}
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           required
         />
-        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+        <select aria-label="Account type" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
           <option value="user">I want to find events</option>
           <option value="organizer">I organize events</option>
         </select>
-        {error && <p className="error">{error}</p>}
-        <button disabled={busy}>Sign up</button>
+        {error && (
+          <p className="alert alert-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className={`btn btn-primary${busy ? ' is-loading' : ''}`} disabled={busy}>
+          Sign up
+        </button>
       </form>
     </div>
   );

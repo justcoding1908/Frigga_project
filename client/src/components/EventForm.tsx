@@ -1,0 +1,239 @@
+import { AxiosError } from 'axios';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { errorMessage } from '../api/client';
+import { CATEGORIES, type EventInput, type EventItem } from '../api/types';
+import { isoToLocalInput, localInputToIso } from '../lib/dates';
+import { LocationPicker, type LatLng } from './LocationPicker';
+
+interface Values {
+  title: string;
+  description: string;
+  category: string;
+  startsAt: string;
+  endsAt: string;
+  address: string;
+  capacity: string;
+  location: LatLng | null;
+}
+
+export type FormErrors = Partial<Record<keyof Values, string>>;
+
+function initialValues(event?: EventItem): Values {
+  if (!event) {
+    return {
+      title: '',
+      description: '',
+      category: '',
+      startsAt: '',
+      endsAt: '',
+      address: '',
+      capacity: '',
+      location: null,
+    };
+  }
+  return {
+    title: event.title,
+    description: event.description,
+    category: event.category,
+    startsAt: isoToLocalInput(event.startsAt),
+    endsAt: isoToLocalInput(event.endsAt),
+    address: event.address,
+    capacity: String(event.capacity),
+    location: { lat: event.lat, lng: event.lng },
+  };
+}
+
+/** The same rules the server enforces, so mistakes show up before submitting. */
+export function validateEvent(v: Values, seatsBooked = 0, now = new Date()): FormErrors {
+  const errors: FormErrors = {};
+  const title = v.title.trim();
+  if (title.length < 3 || title.length > 120) errors.title = 'Title must be 3 to 120 characters';
+  if (v.description.trim().length > 2000) errors.description = 'Description must be at most 2000 characters';
+  if (!v.category) errors.category = 'Choose a category';
+
+  const starts = localInputToIso(v.startsAt);
+  const ends = localInputToIso(v.endsAt);
+  if (!starts) errors.startsAt = 'Start date and time are required';
+  else if (new Date(starts) <= now) errors.startsAt = 'Start must be in the future';
+  if (!ends) errors.endsAt = 'End date and time are required';
+  else if (starts && new Date(ends) <= new Date(starts)) errors.endsAt = 'End must be after the start';
+
+  if (v.address.trim().length > 200) errors.address = 'Address must be at most 200 characters';
+
+  const capacity = Number(v.capacity);
+  if (!v.capacity.trim() || !Number.isInteger(capacity) || capacity < 1 || capacity > 100_000) {
+    errors.capacity = 'Capacity must be a whole number from 1 to 100000';
+  } else if (capacity < seatsBooked) {
+    errors.capacity = `Capacity cannot be lower than seats already booked (${seatsBooked})`;
+  }
+
+  if (!v.location) errors.location = 'Click the map to set the location';
+  return errors;
+}
+
+function serverDetails(err: unknown): string[] {
+  if (!(err instanceof AxiosError)) return [];
+  const data = err.response?.data as { details?: { path: string; message: string }[] } | undefined;
+  return data?.details?.map((d) => `${d.path}: ${d.message}`) ?? [];
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children}
+      {error && (
+        <p className="field-error" id={`${id}-error`}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface Props {
+  /** Present when editing. */
+  event?: EventItem;
+  submitLabel: string;
+  busy: boolean;
+  error: unknown;
+  readOnly?: boolean;
+  onSubmit: (input: EventInput) => void;
+}
+
+export function EventForm({ event, submitLabel, busy, error, readOnly = false, onSubmit }: Props) {
+  const [values, setValues] = useState(() => initialValues(event));
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
+
+  const a11y = (key: keyof Values) => ({
+    id: `event-${key}`,
+    'aria-invalid': errors[key] ? true : undefined,
+    'aria-describedby': errors[key] ? `event-${key}-error` : undefined,
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const found = validateEvent(values, event?.seatsBooked);
+    setErrors(found);
+    if (Object.keys(found).length > 0 || !values.location) return;
+    onSubmit({
+      title: values.title.trim(),
+      description: values.description.trim(),
+      category: values.category,
+      startsAt: localInputToIso(values.startsAt),
+      endsAt: localInputToIso(values.endsAt),
+      address: values.address.trim(),
+      capacity: Number(values.capacity),
+      lat: values.location.lat,
+      lng: values.location.lng,
+    });
+  }
+
+  const details = serverDetails(error);
+
+  return (
+    // noValidate: our own messages replace the browser's pop-ups.
+    <form className="card event-form" onSubmit={submit} noValidate>
+      <fieldset disabled={readOnly}>
+        <Field id="event-title" label="Title" error={errors.title}>
+          <input {...a11y('title')} value={values.title} onChange={(e) => set('title', e.target.value)} />
+        </Field>
+        <Field id="event-description" label="Description" error={errors.description}>
+          <textarea
+            {...a11y('description')}
+            rows={4}
+            value={values.description}
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </Field>
+        <Field id="event-category" label="Category" error={errors.category}>
+          <select {...a11y('category')} value={values.category} onChange={(e) => set('category', e.target.value)}>
+            <option value="">Choose…</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="field-row">
+          <Field id="event-startsAt" label="Starts" error={errors.startsAt}>
+            <input
+              {...a11y('startsAt')}
+              type="datetime-local"
+              value={values.startsAt}
+              onChange={(e) => set('startsAt', e.target.value)}
+            />
+          </Field>
+          <Field id="event-endsAt" label="Ends" error={errors.endsAt}>
+            <input
+              {...a11y('endsAt')}
+              type="datetime-local"
+              value={values.endsAt}
+              onChange={(e) => set('endsAt', e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field id="event-address" label="Address" error={errors.address}>
+          <input {...a11y('address')} value={values.address} onChange={(e) => set('address', e.target.value)} />
+        </Field>
+        <Field id="event-capacity" label="Capacity" error={errors.capacity}>
+          <input
+            {...a11y('capacity')}
+            type="number"
+            min={1}
+            step={1}
+            value={values.capacity}
+            onChange={(e) => set('capacity', e.target.value)}
+          />
+        </Field>
+
+        <div className="field">
+          <span className="field-label">Location</span>
+          <LocationPicker value={values.location} onChange={(p) => set('location', p)} disabled={readOnly} />
+          <p className="muted">
+            {values.location
+              ? `Lat ${values.location.lat}, lng ${values.location.lng}`
+              : 'Click the map to drop the pin.'}
+          </p>
+          {errors.location && <p className="field-error">{errors.location}</p>}
+        </div>
+      </fieldset>
+
+      {Object.keys(errors).length > 0 && (
+        <p className="alert alert-error" role="alert">
+          Please fix the highlighted fields.
+        </p>
+      )}
+      {!!error && (
+        <div className="alert alert-error" role="alert">
+          {errorMessage(error)}
+          {details.length > 0 && (
+            <ul>
+              {details.map((d) => (
+                <li key={d}>{d}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {!readOnly && (
+        <button type="submit" className={`btn btn-primary${busy ? ' is-loading' : ''}`} disabled={busy}>
+          {submitLabel}
+        </button>
+      )}
+    </form>
+  );
+}
