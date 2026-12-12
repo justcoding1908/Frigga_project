@@ -4,6 +4,7 @@ import { EventDetail } from './pages/EventDetail';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { MyBookings } from './pages/MyBookings';
+import { Dashboard } from './pages/organizer/Dashboard';
 import { Register } from './pages/Register';
 import { RequireAuth } from './routes/RequireAuth';
 import { RequireRole } from './routes/RequireRole';
@@ -19,8 +20,9 @@ export function App() {
         {/* Signed-in pages. */}
         <Route element={<RequireAuth />}>
           <Route path="/bookings" element={<MyBookings />} />
-          {/* Organizer pages are added to this group by the organizer tasks. */}
-          <Route element={<RequireRole role="organizer" />} />
+          <Route element={<RequireRole role="organizer" />}>
+            <Route path="/organizer" element={<Dashboard />} />
+          </Route>
         </Route>
         <Route path="*" element={<div className="page">Page not found</div>} />
       </Route>
