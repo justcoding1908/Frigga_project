@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import { Link } from 'react-router-dom';
 import type { EventItem } from '../api/types';
+import { formatDateTime } from '../lib/dates';
 
 interface Props {
   center: { lat: number; lng: number };
@@ -39,7 +40,7 @@ export function EventMap({ center, radiusKm, events }: Props) {
           <Popup>
             <strong>{e.title}</strong>
             <br />
-            {new Date(e.startsAt).toLocaleString()}
+            {formatDateTime(e.startsAt)}
             <br />
             {e.seatsLeft > 0 ? `${e.seatsLeft} seats left` : 'No seats left'}
             <br />

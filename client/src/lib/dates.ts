@@ -25,15 +25,25 @@ export function todayInput(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-export function formatDateTime(iso: string): string {
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const clock = (d: Date) => `${d.getHours() % 12 || 12}:${pad(d.getMinutes())} ${d.getHours() < 12 ? 'am' : 'pm'}`;
+
+/**
+ * The one way dates are shown: "Sun 3 Jan · 5:00 pm", with the year only when it isn't the current
+ * one. Spelled out rather than left to the browser's locale, so it reads the same everywhere.
+ */
+export function formatDateTime(iso: string, now = new Date()): string {
   const d = new Date(iso);
-  return d.toLocaleString(undefined, {
-    // Show the year only when it isn't the current one.
-    year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const year = d.getFullYear() === now.getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${year} · ${clock(d)}`;
+}
+
+/** Start to end; an end on the same day shows only its time. */
+export function formatDateRange(startIso: string, endIso: string, now = new Date()): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  const sameDay = start.toDateString() === end.toDateString();
+  return `${formatDateTime(startIso, now)} – ${sameDay ? clock(end) : formatDateTime(endIso, now)}`;
 }

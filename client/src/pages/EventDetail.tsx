@@ -6,7 +6,7 @@ import { EventMap } from '../components/EventMap';
 import { EventQuestions } from '../components/EventQuestions';
 import { PhotoGallery } from '../components/PhotoGallery';
 import { useEvent } from '../hooks/queries';
-import { formatDateTime } from '../lib/dates';
+import { formatDateRange } from '../lib/dates';
 import { formatPrice } from '../lib/money';
 
 export function EventDetail() {
@@ -33,7 +33,7 @@ export function EventDetail() {
         <span className={`badge badge-${event.category}`}>{event.category}</span>
         <h1>{event.title}</h1>
         <p className="muted">
-          {formatDateTime(event.startsAt)} – {formatDateTime(event.endsAt)}
+          {formatDateRange(event.startsAt, event.endsAt)}
           {organizerName && <> · by {organizerName}</>}
         </p>
         {event.address && <p className="address">{event.address}</p>}
