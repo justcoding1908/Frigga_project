@@ -1,39 +1,46 @@
-import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, errorMessage } from '../api/client';
-import type { EventItem } from '../api/types';
+import { errorMessage } from '../api/client';
+import { BookingButton } from '../components/BookingButton';
+import { SeatsLabel } from '../components/EventList';
+import { EventMap } from '../components/EventMap';
+import { useEvent } from '../hooks/queries';
+import { formatDateTime } from '../lib/dates';
 
-/** Placeholder: shows the event. "Book a Seat" / "Cancel Booking" arrive with the full client pages. */
 export function EventDetail() {
   const { id } = useParams();
-  const [event, setEvent] = useState<EventItem | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: event, isPending, error } = useEvent(id);
 
-  useEffect(() => {
-    api
-      .get<{ event: EventItem }>(`/events/${id}`)
-      .then((res) => setEvent(res.data.event))
-      .catch((err) => setError(errorMessage(err)));
-  }, [id]);
-
-  if (error) return <div className="page error">{error}</div>;
-  if (!event) return <div className="page muted">Loading…</div>;
+  if (error) {
+    return (
+      <div className="page">
+        <p className="alert alert-error" role="alert">
+          {errorMessage(error)}
+        </p>
+      </div>
+    );
+  }
+  if (isPending) return <div className="page muted">Loading…</div>;
 
   const organizerName = typeof event.organizer === 'object' ? event.organizer.name : undefined;
 
   return (
     <div className="page">
-      <div className="card">
+      <div className="card event-detail">
+        <span className={`badge badge-${event.category}`}>{event.category}</span>
         <h1>{event.title}</h1>
         <p className="muted">
-          {event.category} · {new Date(event.startsAt).toLocaleString()} · {event.address}
+          {formatDateTime(event.startsAt)} – {formatDateTime(event.endsAt)}
           {organizerName && <> · by {organizerName}</>}
         </p>
-        <p>{event.description}</p>
+        {event.address && <p>{event.address}</p>}
+        {event.description && <p>{event.description}</p>}
         <p>
-          <strong>{event.seatsLeft > 0 ? `${event.seatsLeft} of ${event.capacity} seats left` : 'No seats left'}</strong>
+          <SeatsLabel seatsLeft={event.seatsLeft} /> <span className="muted">of {event.capacity}</span>
         </p>
+        <BookingButton event={event} />
       </div>
+      <h2 style={{ marginTop: 'var(--space-5)' }}>Location</h2>
+      <EventMap center={{ lat: event.lat, lng: event.lng }} radiusKm={0.5} events={[event]} />
     </div>
   );
 }

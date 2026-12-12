@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { safeNext } from '../lib/nextPath';
 
 export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' as Role });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -17,7 +19,7 @@ export function Register() {
     setError(null);
     try {
       await register(form);
-      navigate('/');
+      navigate(safeNext(params.get('next')), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -50,7 +52,9 @@ export function Register() {
           <option value="organizer">I organize events</option>
         </select>
         {error && <p className="error">{error}</p>}
-        <button disabled={busy}>Sign up</button>
+        <button className={`btn btn-primary${busy ? ' is-loading' : ''}`} disabled={busy}>
+          Sign up
+        </button>
       </form>
     </div>
   );

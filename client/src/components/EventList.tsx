@@ -1,0 +1,39 @@
+import { Link } from 'react-router-dom';
+import type { EventItem } from '../api/types';
+import { formatDateTime } from '../lib/dates';
+
+export function SeatsLabel({ seatsLeft }: { seatsLeft: number }) {
+  if (seatsLeft <= 0) return <span className="seats seats-none">No seats left</span>;
+  return (
+    <span className={`seats${seatsLeft <= 5 ? ' seats-low' : ''}`}>
+      {seatsLeft} {seatsLeft === 1 ? 'seat' : 'seats'} left
+    </span>
+  );
+}
+
+export function EventCard({ event }: { event: EventItem }) {
+  return (
+    <li className="card event-card">
+      <span className={`badge badge-${event.category}`}>{event.category}</span>
+      <h3>
+        <Link to={`/events/${event.id}`}>{event.title}</Link>
+      </h3>
+      <span className="meta">{formatDateTime(event.startsAt)}</span>
+      {event.address && <span className="meta">{event.address}</span>}
+      <span className="meta">
+        {event.distanceKm !== undefined && <>{event.distanceKm} km away · </>}
+        <SeatsLabel seatsLeft={event.seatsLeft} />
+      </span>
+    </li>
+  );
+}
+
+export function EventList({ events }: { events: EventItem[] }) {
+  return (
+    <ul className="event-grid">
+      {events.map((e) => (
+        <EventCard key={e.id} event={e} />
+      ))}
+    </ul>
+  );
+}

@@ -9,7 +9,7 @@ interface RegisterInput {
   role: Role;
 }
 
-interface AuthState {
+export interface AuthState {
   user: User | null;
   /** True until the initial GET /auth/me finishes. */
   loading: boolean;
@@ -18,7 +18,7 @@ interface AuthState {
   logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthState | null>(null);
+export const AuthContext =createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
