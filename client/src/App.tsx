@@ -4,6 +4,7 @@ import { EventDetail } from './pages/EventDetail';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { MyBookings } from './pages/MyBookings';
+import { Attendees } from './pages/organizer/Attendees';
 import { Dashboard } from './pages/organizer/Dashboard';
 import { EventCreate } from './pages/organizer/EventCreate';
 import { EventEdit } from './pages/organizer/EventEdit';
@@ -26,6 +27,7 @@ export function App() {
             <Route path="/organizer" element={<Dashboard />} />
             <Route path="/organizer/events/new" element={<EventCreate />} />
             <Route path="/organizer/events/:id/edit" element={<EventEdit />} />
+            <Route path="/organizer/events/:id/attendees" element={<Attendees />} />
           </Route>
         </Route>
         <Route path="*" element={<div className="page">Page not found</div>} />
