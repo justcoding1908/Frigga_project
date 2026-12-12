@@ -10,6 +10,7 @@ import {
   SEED_CENTER,
   SEED_PASSWORD,
   SEED_RADIUS_KM,
+  SEED_VENUES,
   buildSeedEvents,
   seedDatabase,
 } from '../src/scripts/seedData';
@@ -54,6 +55,34 @@ describe('seed data', () => {
       expect(await Booking.countDocuments({ event: event._id, status: 'active' })).toBe(event.seatsBooked);
     }
     expect(stored.some((e) => e.seatsBooked > 0)).toBe(true);
+  });
+
+  it('has written descriptions and a mix of free and paid events', () => {
+    for (const e of events) {
+      expect(e.description.match(/[.!?](\s|$)/g)!.length).toBeGreaterThanOrEqual(2);
+      expect(e.description).not.toMatch(/seed script/i);
+    }
+    expect(new Set(events.map((e) => e.description)).size).toBe(events.length);
+    expect(events.filter((e) => e.price === 0).length).toBeGreaterThanOrEqual(6);
+    expect(new Set(events.filter((e) => e.price > 0).map((e) => e.price)).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('spreads events over the next three weeks', () => {
+    const days = events.map((e) => {
+      const today = new Date(now).setHours(0, 0, 0, 0);
+      return Math.round((new Date(e.startsAt).setHours(0, 0, 0, 0) - today) / 86_400_000);
+    });
+    expect(Math.min(...days)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...days)).toBeLessThanOrEqual(21);
+    expect(new Set(days).size).toBeGreaterThanOrEqual(18);
+    for (const day of days) expect(days.filter((d) => d === day).length).toBeLessThanOrEqual(2);
+  });
+
+  it('puts each pin where its address says', () => {
+    const venues = Object.values(SEED_VENUES);
+    for (const e of events) {
+      expect(venues).toContainEqual({ address: e.address, lat: e.lat, lng: e.lng });
+    }
   });
 
   it('is deterministic', () => {
