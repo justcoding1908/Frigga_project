@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { EventList } from '../components/EventList';
@@ -27,23 +27,38 @@ export function Home() {
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
 
-  const search = useMemo(
-    () => ({
+  const search = useMemo(() => {
+    // Only a future start date is sent. Without it the server uses "now", so choosing today
+    // (or a past date) can't bring back events that have already started.
+    const fromIso = dateToIso(from, 'start');
+    const toIso = dateToIso(to, 'end');
+    return {
       lat,
       lng,
       radiusKm,
       ...(category ? { category } : {}),
-      ...(dateToIso(from, 'start') ? { from: dateToIso(from, 'start') } : {}),
-      ...(dateToIso(to, 'end') ? { to: dateToIso(to, 'end') } : {}),
-    }),
-    [lat, lng, radiusKm, category, from, to],
-  );
+      ...(fromIso && new Date(fromIso) > new Date() ? { from: fromIso } : {}),
+      ...(toIso ? { to: toIso } : {}),
+    };
+  }, [lat, lng, radiusKm, category, from, to]);
+
+  // The location callback can run long after the click, so it must read the latest URL
+  // params, and must do nothing if the page has been left.
+  const latestParams = useRef(params);
+  latestParams.current = params;
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const query = useSearchEvents(search);
   const events = query.data?.pages.flatMap((p) => p.events) ?? [];
 
   function update(patch: Record<string, string | undefined>) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(latestParams.current);
     for (const [key, value] of Object.entries(patch)) {
       if (value === undefined || value === '') next.delete(key);
       else next.set(key, value);
@@ -70,6 +85,7 @@ export function Home() {
     setLocationError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!mounted.current) return;
         setLocating(false);
         update({ lat: pos.coords.latitude.toFixed(5), lng: pos.coords.longitude.toFixed(5) });
       },

@@ -34,7 +34,7 @@ export function Layout() {
             <NavLink to="/" end>
               Events
             </NavLink>
-            {!loading && user?.role === 'user' && <NavLink to="/bookings">My Bookings</NavLink>}
+            {!loading && user && <NavLink to="/bookings">My Bookings</NavLink>}
             {!loading && user?.role === 'organizer' && <NavLink to="/organizer">My events</NavLink>}
             {!loading &&
               (user ? (

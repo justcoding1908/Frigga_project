@@ -31,9 +31,10 @@ export function Register() {
     <div className="page">
       <h1>Create an account</h1>
       <form className="form" onSubmit={onSubmit}>
-        <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+        <input aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <input
           type="email"
+          aria-label="Email"
           placeholder="Email"
           value={form.email}
           onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -41,17 +42,22 @@ export function Register() {
         />
         <input
           type="password"
+          aria-label="Password"
           placeholder="Password (8+ characters)"
           minLength={8}
           value={form.password}
           onChange={(e) => setForm({ ...form, password: e.target.value })}
           required
         />
-        <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
+        <select aria-label="Account type" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
           <option value="user">I want to find events</option>
           <option value="organizer">I organize events</option>
         </select>
-        {error && <p className="error">{error}</p>}
+        {error && (
+          <p className="alert alert-error" role="alert">
+            {error}
+          </p>
+        )}
         <button className={`btn btn-primary${busy ? ' is-loading' : ''}`} disabled={busy}>
           Sign up
         </button>

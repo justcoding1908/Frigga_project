@@ -54,6 +54,20 @@ export function BookingButton({ event }: { event: EventItem }) {
     );
   }
 
+  // Without the list we can't tell whether this is booked, so offer a retry, not "Book a Seat".
+  if (bookings.isError && !bookings.data) {
+    return (
+      <div className="booking-area">
+        <p className="field-error" role="alert">
+          Could not check your booking: {errorMessage(bookings.error)}
+        </p>
+        <button type="button" className="btn btn-secondary" onClick={() => void bookings.refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   const booked = bookings.data?.some((b) => b.event.id === event.id) ?? false;
   const error = book.error ?? cancel.error;
 

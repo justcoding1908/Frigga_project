@@ -25,11 +25,13 @@ export function useSearchEvents(params: SearchParams, enabled = true) {
   });
 }
 
-export function useEvent(id: string | undefined) {
+/** `fresh` refetches on mount, for forms that copy the data once. */
+export function useEvent(id: string | undefined, { fresh = false }: { fresh?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.event(id ?? ''),
     queryFn: () => eventsApi.getEvent(id!),
     enabled: !!id,
+    ...(fresh ? { refetchOnMount: 'always' as const } : {}),
   });
 }
 

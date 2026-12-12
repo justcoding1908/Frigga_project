@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CATEGORIES } from '../api/types';
+import { todayInput } from '../lib/dates';
 
 export interface FilterValues {
   radiusKm: number;
@@ -57,11 +58,24 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
         </div>
         <div className="field">
           <label htmlFor="from">From</label>
-          <input id="from" type="date" value={values.from} max={values.to || undefined} onChange={(e) => onChange({ from: e.target.value })} />
+          <input
+            id="from"
+            type="date"
+            value={values.from}
+            min={todayInput()}
+            max={values.to || undefined}
+            onChange={(e) => onChange({ from: e.target.value })}
+          />
         </div>
         <div className="field">
           <label htmlFor="to">To</label>
-          <input id="to" type="date" value={values.to} min={values.from || undefined} onChange={(e) => onChange({ to: e.target.value })} />
+          <input
+            id="to"
+            type="date"
+            value={values.to}
+            min={values.from || todayInput()}
+            onChange={(e) => onChange({ to: e.target.value })}
+          />
         </div>
         <button type="button" className={`btn btn-secondary${locating ? ' is-loading' : ''}`} disabled={locating} onClick={onUseLocation}>
           Use my location

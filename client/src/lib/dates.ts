@@ -20,8 +20,16 @@ export function dateToIso(value: string | null | undefined, edge: 'start' | 'end
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
+/** Today's local date as 'YYYY-MM-DD', for <input type="date">. */
+export function todayInput(now = new Date()): string {
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, {
+    // Show the year only when it isn't the current one.
+    year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
     weekday: 'short',
     day: 'numeric',
     month: 'short',

@@ -156,6 +156,16 @@
 /* Map and misc */
 .map { height: 360px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border); z-index: 0; }
 .event-grid { display: grid; gap: var(--space-4); grid-template-columns: 1fr; list-style: none; padding: 0; margin: 0; }
+.map-marker { background: var(--cat-other); border: 3px solid var(--surface); border-radius: 50%; box-shadow: var(--shadow-md); }
+.map-marker-music { background: var(--cat-music); }
+.map-marker-sports { background: var(--cat-sports); }
+.map-marker-food { background: var(--cat-food); }
+.map-marker-arts { background: var(--cat-arts); }
+.map-marker-dance { background: var(--cat-dance); }
+.map-marker-books { background: var(--cat-books); }
+.map-marker-community { background: var(--cat-community); }
+.map-marker-education { background: var(--cat-education); }
+.map-marker-market { background: var(--cat-market); }
 .empty { text-align: center; padding: var(--space-6) var(--space-4); color: var(--text-muted); }
 
 /* Search filters */

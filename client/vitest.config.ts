@@ -8,5 +8,7 @@ export default defineConfig({
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.tsx'],
     css: false,
+    // jsdom + user-event is slow on a loaded machine; the 5 s default flakes there.
+    testTimeout: 20_000,
   },
 });

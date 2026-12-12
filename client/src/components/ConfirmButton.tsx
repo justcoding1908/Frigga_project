@@ -31,7 +31,8 @@ export function ConfirmButton({ label, question, confirmLabel, busy = false, onC
       >
         {confirmLabel}
       </button>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setAsking(false)}>
+      {/* Focus moves here so keyboard users land on the safe choice. */}
+      <button type="button" autoFocus className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setAsking(false)}>
         Keep it
       </button>
     </div>

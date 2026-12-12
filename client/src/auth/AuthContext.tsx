@@ -1,13 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api } from '../api/client';
-import type { Role, User } from '../api/types';
-
-interface RegisterInput {
-  name: string;
-  email: string;
-  password: string;
-  role: Role;
-}
+import * as authApi from '../api/auth';
+import type { RegisterInput } from '../api/auth';
+import type { User } from '../api/types';
+import { queryKeys } from '../hooks/queries';
 
 export interface AuthState {
   user: User | null;
@@ -24,12 +20,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const queryClient = useQueryClient();
+
+  // Cached data that belongs to one account must never be shown to the next one.
+  const forgetPrivateData = useCallback(() => {
+    for (const queryKey of [queryKeys.myBookings, queryKeys.myEvents, ['attendees']]) {
+      queryClient.removeQueries({ queryKey });
+    }
+  }, [queryClient]);
+
   // Restore the session from the httpOnly cookie on page load.
   useEffect(() => {
     let cancelled = false;
-    api
-      .get<{ user: User }>('/auth/me')
-      .then((res) => !cancelled && setUser(res.data.user))
+    authApi
+      .fetchMe()
+      .then((me) => !cancelled && setUser(me))
       .catch(() => !cancelled && setUser(null))
       .finally(() => !cancelled && setLoading(false));
     return () => {
@@ -37,20 +42,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.post<{ user: User }>('/auth/login', { email, password });
-    setUser(res.data.user);
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const me = await authApi.login(email, password);
+      forgetPrivateData();
+      setUser(me);
+    },
+    [forgetPrivateData],
+  );
 
-  const register = useCallback(async (input: RegisterInput) => {
-    const res = await api.post<{ user: User }>('/auth/register', input);
-    setUser(res.data.user);
-  }, []);
+  const register = useCallback(
+    async (input: RegisterInput) => {
+      const me = await authApi.register(input);
+      forgetPrivateData();
+      setUser(me);
+    },
+    [forgetPrivateData],
+  );
 
   const logout = useCallback(async () => {
-    await api.post('/auth/logout');
+    await authApi.logout();
     setUser(null);
-  }, []);
+    forgetPrivateData();
+  }, [forgetPrivateData]);
 
   const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

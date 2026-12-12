@@ -9,7 +9,7 @@ export function EventEdit() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { data: event, isPending, error } = useEvent(id);
+  const { data: event, isPending, isFetchedAfterMount, error } = useEvent(id, { fresh: true });
   const update = useUpdateEvent(id);
 
   if (error) {
@@ -21,7 +21,8 @@ export function EventEdit() {
       </div>
     );
   }
-  if (isPending) return <div className="page muted">Loading…</div>;
+  // Wait for a fresh copy: a cached one could overwrite changes made elsewhere.
+  if (isPending || !isFetchedAfterMount) return <div className="page muted">Loading…</div>;
 
   if (organizerId(event) !== user?.id) {
     return (
