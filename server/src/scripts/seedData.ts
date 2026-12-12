@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { Types } from 'mongoose';
 import { Booking } from '../models/Booking';
 import { CATEGORIES, Event, type Category } from '../models/Event';
-import { EventPhoto } from '../models/EventPhoto';
+import { EventPhoto, MAX_PHOTOS_PER_EVENT } from '../models/EventPhoto';
 import { Message } from '../models/Message';
 import { SimulatedPayment } from '../models/SimulatedPayment';
 import { User } from '../models/User';
@@ -211,6 +214,17 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
   });
 }
 
+const PHOTO_DIR = path.resolve(__dirname, '../../uploads');
+
+/** The category's photos, starting at a different one each time so neighbouring cards differ. */
+export function seedPhotoFiles(category: Category, i: number): string[] {
+  const first = Math.floor(i / CATEGORIES.length);
+  return Array.from(
+    { length: MAX_PHOTOS_PER_EVENT },
+    (_, n) => `${category}-${((first + n) % MAX_PHOTOS_PER_EVENT) + 1}.jpg`,
+  );
+}
+
 /** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
 export async function seedDatabase(now = new Date()) {
   await Promise.all([
@@ -229,9 +243,29 @@ export async function seedDatabase(now = new Date()) {
   const userIds = new Map(users.map((u) => [u.email, u._id]));
 
   const seeds = buildSeedEvents(now);
+  // Ids are chosen up front so events and their photos can point at each other.
+  const eventIds = seeds.map(() => new Types.ObjectId());
+  const photos = (
+    await Promise.all(
+      seeds.map((seed, i) =>
+        Promise.all(
+          seedPhotoFiles(seed.category, i).map(async (file) => ({
+            _id: new Types.ObjectId(),
+            event: eventIds[i]!,
+            contentType: 'image/jpeg',
+            data: await readFile(path.join(PHOTO_DIR, file)),
+          })),
+        ),
+      ),
+    )
+  ).flat();
+  await EventPhoto.insertMany(photos);
+
   const events = await Event.insertMany(
-    seeds.map(({ lat, lng, organizerIndex, attendees, ...e }) => ({
+    seeds.map(({ lat, lng, organizerIndex, attendees, ...e }, i) => ({
       ...e,
+      _id: eventIds[i]!,
+      photoIds: photos.filter((p) => p.event.equals(eventIds[i]!)).map((p) => p._id),
       seatsBooked: attendees.length,
       location: { type: 'Point', coordinates: [lng, lat] },
       organizer: organizers[organizerIndex]!._id,

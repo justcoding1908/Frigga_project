@@ -15,6 +15,7 @@ import {
   seedDatabase,
 } from '../src/scripts/seedData';
 import { haversineKm } from '../src/utils/geo';
+import { detectImageType } from '../src/utils/imageType';
 
 const app = createApp();
 
@@ -83,6 +84,17 @@ describe('seed data', () => {
     for (const e of events) {
       expect(venues).toContainEqual({ address: e.address, lat: e.lat, lng: e.lng });
     }
+  });
+
+  it('gives every event photos the API can serve', async () => {
+    const { events: stored } = await seedDatabase(now);
+    expect(stored.every((e) => e.photoIds.length === 3)).toBe(true);
+
+    const [event] = stored;
+    const res = await request(app).get(`/api/events/${event!.id}/photos/${String(event!.photoIds[0])}`);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('image/jpeg');
+    expect(detectImageType(res.body as Buffer)).toBe('image/jpeg');
   });
 
   it('is deterministic', () => {
