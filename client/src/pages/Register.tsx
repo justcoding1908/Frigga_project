@@ -30,10 +30,12 @@ export function Register() {
   return (
     <div className="page">
       <h1>Create an account</h1>
-      <form className="form" onSubmit={onSubmit}>
-        <input aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+      <form className="form" onSubmit={onSubmit} autoComplete="off">
+        <input name="name" autoComplete="off" aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <input
           type="email"
+          name="email"
+          autoComplete="off"
           aria-label="Email"
           placeholder="Email"
           value={form.email}

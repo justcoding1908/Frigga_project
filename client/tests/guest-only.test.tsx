@@ -71,3 +71,11 @@ describe('login form', () => {
     expect(screen.getByLabelText('Email')).toHaveValue('');
   });
 });
+
+describe('sign-up form', () => {
+  it('asks the browser not to prefill it', () => {
+    renderWithProviders(<Routed />, { route: '/register' });
+    for (const label of ['Name', 'Email']) expect(screen.getByLabelText(label)).toHaveAttribute('autocomplete', 'off');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'new-password');
+  });
+});

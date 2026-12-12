@@ -68,13 +68,14 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   // Without the list we can't tell whether this is booked, so offer a retry, not "Book a Seat".
-  if (bookings.isError && !bookings.data) {
+  const failed = [bookings, holds].filter((q) => q.isError && !q.data);
+  if (failed.length > 0) {
     return (
       <div className="booking-area">
         <p className="field-error" role="alert">
-          Could not check your booking: {errorMessage(bookings.error)}
+          Could not check your booking: {errorMessage(failed[0]!.error)}
         </p>
-        <button type="button" className="btn btn-secondary" onClick={() => void bookings.refetch()}>
+        <button type="button" className="btn btn-secondary" onClick={() => failed.forEach((q) => void q.refetch())}>
           Try again
         </button>
       </div>

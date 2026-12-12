@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
+import { Booking } from '../src/models/Booking';
 import { Event } from '../src/models/Event';
 import { SimulatedPayment } from '../src/models/SimulatedPayment';
 import { inDays, registerAs, type TestAccount } from './helpers';
@@ -60,5 +61,31 @@ describe('simulated payments', () => {
     const { proof } = (await pay(user)).body;
     const forged = { ...proof, razorpay_signature: 'a'.repeat(64) };
     expect((await user.agent.post(url('/confirm')).send(forged)).status).toBe(400);
+  });
+});
+
+describe('a real Razorpay order, after switching to simulated mode', () => {
+  it('is not released while Razorpay cannot be asked about it', async () => {
+    const organizer = await registerAs(app, 'organizer');
+    const user = await registerAs(app, 'user');
+    const { body } = await organizer.agent.post('/api/events').send({
+      title: 'Jazz Night',
+      category: 'music',
+      startsAt: inDays(3),
+      endsAt: inDays(3.1),
+      lat: 23.1815,
+      lng: 79.9864,
+      capacity: 1,
+      price: 250,
+    });
+    const url = `/api/events/${body.event.id}/checkout`;
+    await user.agent.post(url);
+    await Booking.updateOne({ status: 'pending' }, { orderId: 'order_real123' });
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+    expect((await user.agent.post(url)).status).toBe(502);
+    expect(network).toHaveBeenCalled();
+    expect((await Booking.findOne())!.status).toBe('pending');
+    network.mockRestore();
   });
 });

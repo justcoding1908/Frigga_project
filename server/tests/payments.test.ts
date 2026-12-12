@@ -353,3 +353,31 @@ describe('outside simulated mode', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('bookings left over from simulated mode', () => {
+  it('releases a pretend hold and starts a real checkout in its place', async () => {
+    fakeRazorpay();
+    const organizer = await registerAs(app, 'organizer');
+    const user = await registerAs(app, 'user');
+    const { body } = await organizer.agent.post('/api/events').send({
+      title: 'Jazz Night',
+      category: 'music',
+      startsAt: inDays(3),
+      endsAt: inDays(3.1),
+      lat: 23.1815,
+      lng: 79.9864,
+      capacity: 1,
+      price: 250,
+    });
+    const url = `/api/events/${body.event.id}/checkout`;
+    await user.agent.post(url);
+    await Booking.updateOne({ status: 'pending' }, { orderId: 'order_sim_old' });
+
+    const again = await user.agent.post(url);
+    expect(again.status).toBe(201);
+    expect(again.body.checkout.orderId).not.toContain('_sim_');
+    expect((await Event.findById(body.event.id))!.seatsBooked).toBe(1);
+    expect(await Booking.countDocuments({ status: 'pending' })).toBe(1);
+    vi.restoreAllMocks();
+  });
+});

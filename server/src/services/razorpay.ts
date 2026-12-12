@@ -16,6 +16,7 @@ export interface RazorpayPayment {
 }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) throw new HttpError(502, 'Could not reach the payment provider');
   const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64');
   let res: Response;
   try {
@@ -67,8 +68,30 @@ const liveGateway = {
 
 export type Gateway = typeof liveGateway;
 
+const isSimulatedId = (id: string) => id.includes('_sim_');
+const gatewayFor = (id: string) => (isSimulatedId(id) ? simulatedGateway : liveGateway);
+const active = isSimulatedPayments ? simulatedGateway : liveGateway;
+
 /**
  * The few Razorpay calls NearBuzz needs, or the pretend version of them. An object, so tests can
  * replace the network ones.
+ *
+ * New orders come from the configured mode. Calls about an existing order or payment go to
+ * whichever gateway made it, so changing PAYMENTS_MODE doesn't strand or lose old bookings.
  */
-export const razorpay: Gateway = isSimulatedPayments ? simulatedGateway : liveGateway;
+export const razorpay = {
+  isConfigured: () => active.isConfigured(),
+  keyId: () => active.keyId(),
+  createOrder: (amount: number, receipt: string) => active.createOrder(amount, receipt),
+  // Only the configured mode's signatures count, so pretend proof is worthless outside it.
+  verifySignature: (orderId: string, paymentId: string, signature: string) =>
+    active.verifySignature(orderId, paymentId, signature),
+  /** False for an order left over from the other mode: it can't be paid any more. */
+  ownsOrder: (orderId: string) => isSimulatedId(orderId) === isSimulatedPayments,
+  // Outside simulated mode a pretend payment is not money, so it never confirms a booking.
+  orderPayments: async (orderId: string): Promise<RazorpayPayment[]> =>
+    isSimulatedId(orderId) && !isSimulatedPayments ? [] : gatewayFor(orderId).orderPayments(orderId),
+  fetchPayment: (paymentId: string) => gatewayFor(paymentId).fetchPayment(paymentId),
+  capture: (paymentId: string, amount: number) => gatewayFor(paymentId).capture(paymentId, amount),
+  refund: (paymentId: string, amount: number) => gatewayFor(paymentId).refund(paymentId, amount),
+};

@@ -174,3 +174,35 @@ describe('simulated payments', () => {
     expect(api.confirm).not.toHaveBeenCalled();
   });
 });
+
+describe('review fixes', () => {
+  it('offers a retry when the held seats cannot be loaded', async () => {
+    const api = mockApi();
+    api.holds.mockRejectedValueOnce(new Error('Server is down'));
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={{ ...event, seatsLeft: 0 }} />, { user: makeUser() });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your booking');
+    expect(screen.queryByRole('button', { name: 'No seats left' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'No seats left' })).toBeDisabled();
+  });
+
+  it('keeps the payment window while a payment is on its way, even on Back', async () => {
+    const api = mockApi();
+    api.start.mockResolvedValue({ ...checkout, simulated: true });
+    let finish!: (p: typeof proof) => void;
+    vi.spyOn(bookingsApi, 'simulatePayment').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={event} />, { user: makeUser() });
+
+    await user.click(await bookButton());
+    await user.click(await screen.findByRole('button', { name: 'Pay ₹250' }));
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(api.abandon).not.toHaveBeenCalled();
+
+    finish(proof);
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('e1', proof));
+  });
+});

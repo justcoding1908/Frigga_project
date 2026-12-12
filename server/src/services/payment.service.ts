@@ -225,7 +225,13 @@ export async function startCheckout(eventId: string, userId: string) {
 
   const existing = await Booking.find({ event: event._id, user: userId, status: { $in: ['pending', 'active'] } });
   if (existing.some((b) => b.status === 'active')) throw conflict('Already booked');
-  const pending = existing[0];
+  let pending: BookingDoc | undefined = existing[0];
+  if (pending?.orderId && !razorpay.ownsOrder(pending.orderId)) {
+    // Left over from the other payment mode: end it (or confirm it, if it was paid) and start again.
+    await releaseHold(pending);
+    if (await Booking.exists({ event: event._id, user: userId, status: 'active' })) throw conflict('Already booked');
+    pending = undefined;
+  }
   if (pending) {
     if (!pending.orderId) throw conflict('Checkout is already starting. Try again in a moment.');
     // It may have been paid without us hearing: never offer a paid order again.

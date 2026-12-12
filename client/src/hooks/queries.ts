@@ -31,13 +31,17 @@ export function useSearchEvents(params: SearchParams, enabled = true) {
   });
 }
 
+export const SOLD_OUT_REFRESH_MS = 30_000;
+
 /** `fresh` refetches on mount, for forms that copy the data once. */
 export function useEvent(id: string | undefined, { fresh = false }: { fresh?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.event(id ?? ''),
     queryFn: () => eventsApi.getEvent(id!),
     enabled: !!id,
-    ...(fresh ? { refetchOnMount: 'always' as const } : {}),
+    refetchOnMount: fresh ? 'always' : true,
+    // Holds expire and people cancel, so keep looking while a page shows no seats.
+    refetchInterval: (query) => (!fresh && query.state.data?.seatsLeft === 0 ? SOLD_OUT_REFRESH_MS : false),
   });
 }
 

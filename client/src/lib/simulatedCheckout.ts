@@ -50,7 +50,7 @@ export function openSimulatedCheckout(
       if (done) return false;
       done = true;
       clearTimeout(timer);
-      window.removeEventListener('popstate', dismiss);
+      window.removeEventListener('popstate', leave);
       window.removeEventListener('keydown', onKey);
       page?.removeAttribute('inert');
       overlay.remove();
@@ -59,8 +59,12 @@ export function openSimulatedCheckout(
     const dismiss = () => {
       if (close()) resolve(null);
     };
+    // Back and Escape close the window, but not once a payment is on its way.
+    const leave = () => {
+      if (!payButton.disabled) dismiss();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !payButton.disabled) dismiss();
+      if (e.key === 'Escape') leave();
     };
 
     payButton.onclick = () => {
@@ -82,7 +86,7 @@ export function openSimulatedCheckout(
     closeButton.onclick = dismiss;
 
     const timer = setTimeout(dismiss, windowTimeout(checkout.expiresInSeconds) * 1000);
-    window.addEventListener('popstate', dismiss);
+    window.addEventListener('popstate', leave);
     window.addEventListener('keydown', onKey);
     page?.setAttribute('inert', '');
     document.body.append(overlay);
