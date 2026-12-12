@@ -41,6 +41,7 @@ function mockApi(bookings: MyBooking[] = []) {
   return {
     list: vi.spyOn(bookingsApi, 'listMyBookings').mockResolvedValue(bookings),
     refunds: vi.spyOn(bookingsApi, 'listRefunds').mockResolvedValue([]),
+    holds: vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([]),
     start: vi.spyOn(bookingsApi, 'startCheckout').mockResolvedValue(checkout),
     confirm: vi.spyOn(bookingsApi, 'confirmCheckout').mockResolvedValue({ seatsLeft: 19 }),
     abandon: vi.spyOn(bookingsApi, 'abandonCheckout').mockResolvedValue(),
@@ -132,5 +133,44 @@ describe('paying for a ticket', () => {
 
     expect(await screen.findByText('₹199 refunded')).toBeInTheDocument();
     expect(screen.getByText('₹99 — refund in progress')).toBeInTheDocument();
+  });
+});
+
+describe('simulated payments', () => {
+  const simulated = { ...checkout, simulated: true };
+
+  async function openWindow() {
+    const api = mockApi();
+    api.start.mockResolvedValue(simulated);
+    const pay = vi.spyOn(bookingsApi, 'simulatePayment').mockResolvedValue(proof);
+    const razorpayWindow = vi.spyOn(checkoutWindow, 'openCheckout');
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={event} />, { user: makeUser() });
+    await user.click(await bookButton());
+    await screen.findByRole('dialog', { name: 'Test payment' });
+    expect(razorpayWindow).not.toHaveBeenCalled();
+    return { api, pay, user };
+  }
+
+  it('can fail and then pay, which confirms the booking', async () => {
+    const { api, pay, user } = await openWindow();
+
+    await user.click(screen.getByRole('button', { name: 'Fail payment' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Payment failed');
+    expect(pay).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Pay ₹250' }));
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('e1', proof));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.abandon).not.toHaveBeenCalled();
+  });
+
+  it('gives the seat back when closed', async () => {
+    const { api, user } = await openWindow();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(api.abandon).toHaveBeenCalledWith('e1'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.confirm).not.toHaveBeenCalled();
   });
 });

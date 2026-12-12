@@ -47,6 +47,7 @@ describe('Organizer dashboard', () => {
     );
     expect(within(past).getByText('Old gig')).toBeInTheDocument();
     expect(within(past).getByRole('link', { name: 'View' })).toBeInTheDocument();
+    expect(within(past).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
   });
 
   it('asks for confirmation before deleting', async () => {

@@ -37,13 +37,15 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/attendees`}>
           Attendees
         </Link>
-        <ConfirmButton
-          label="Delete"
-          question="Delete this event and its bookings? Paid tickets are refunded."
-          confirmLabel="Yes, delete"
-          busy={remove.isPending}
-          onConfirm={() => remove.mutate(event.id)}
-        />
+        {!started && (
+          <ConfirmButton
+            label="Delete"
+            question="Delete this event and its bookings? Paid tickets are refunded."
+            confirmLabel="Yes, delete"
+            busy={remove.isPending}
+            onConfirm={() => remove.mutate(event.id)}
+          />
+        )}
       </div>
       {remove.error && (
         <p className="field-error" role="alert">

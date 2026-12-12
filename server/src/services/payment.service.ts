@@ -1,10 +1,12 @@
 import type { FilterQuery } from 'mongoose';
+import { isSimulatedPayments } from '../config/env';
 import { Booking, HOLD_MINUTES, LATE_PAYMENT_WINDOW_MINUTES, type BookingAttrs, type BookingDoc } from '../models/Booking';
 import { Event } from '../models/Event';
 import { badRequest, conflict, HttpError, notFound } from '../utils/HttpError';
 import { isDuplicateKey } from '../utils/mongo';
 import { razorpay, type RazorpayPayment } from './razorpay';
 import { claimSeat, releaseSeat } from './seats';
+import { paySimulatedOrder } from './simulatedGateway';
 
 const REFUND_LOCK_MS = 2 * 60_000;
 const PAID_STATUSES = ['authorized', 'captured'];
@@ -204,6 +206,7 @@ function checkoutDetails(booking: BookingDoc) {
     amount: booking.amountPaid * 100,
     currency: 'INR' as const,
     keyId: razorpay.keyId(),
+    simulated: isSimulatedPayments,
     // A duration, not a time, so the buyer's clock doesn't matter.
     expiresInSeconds: Math.max(0, Math.floor((booking.holdExpiresAt!.getTime() - Date.now()) / 1000)),
   };
@@ -303,6 +306,18 @@ export async function confirmCheckout(eventId: string, userId: string, proof: Pa
   }
   const event = await Event.findById(eventId).select('capacity seatsBooked');
   return { booking: current, seatsLeft: event ? event.capacity - event.seatsBooked : 0 };
+}
+
+/** The buyer pressed "Pay" in the pretend payment window. Only routed in simulated mode. */
+export async function simulatePayment(eventId: string, userId: string) {
+  const booking = await Booking.findOne({
+    event: eventId,
+    user: userId,
+    status: 'pending',
+    holdExpiresAt: { $gt: new Date() },
+  });
+  if (!booking?.orderId) throw conflict('Your seat is no longer held. Please start again.');
+  return paySimulatedOrder(booking.orderId, booking.amountPaid * 100);
 }
 
 /** The user closed the payment window. */

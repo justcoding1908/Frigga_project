@@ -36,7 +36,16 @@ export function EventDetail() {
           {formatDateTime(event.startsAt)} – {formatDateTime(event.endsAt)}
           {organizerName && <> · by {organizerName}</>}
         </p>
-        {event.address && <p>{event.address}</p>}
+        {event.address && <p className="address">{event.address}</p>}
+        <p>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${event.lat},${event.lng}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Get directions
+          </a>
+        </p>
         {event.description && <p>{event.description}</p>}
         <p className="price">{formatPrice(event.price)}</p>
         <p>

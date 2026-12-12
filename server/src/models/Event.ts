@@ -39,7 +39,7 @@ const eventSchema = new Schema(
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
     location: { type: pointSchema, required: true },
-    address: { type: String, default: '', trim: true, maxlength: 200 },
+    address: { type: String, default: '', trim: true, maxlength: 300 },
     capacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
     seatsBooked: { type: Number, required: true, default: 0, min: 0, validate: Number.isInteger },
     // Ticket price in whole rupees; 0 is free.

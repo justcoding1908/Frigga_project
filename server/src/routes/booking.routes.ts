@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { isSimulatedPayments } from '../config/env';
 import * as bookings from '../controllers/booking.controller';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireRole } from '../middleware/requireRole';
@@ -39,6 +40,14 @@ bookingRouter.post(
   validate({ params: eventBookingParams, body: confirmCheckoutBody }),
   asyncHandler(bookings.confirmPayment),
 );
+if (isSimulatedPayments) {
+  bookingRouter.post(
+    '/events/:id/checkout/simulate',
+    requireAuth,
+    validate({ params: eventBookingParams }),
+    asyncHandler(bookings.payCheckoutSimulated),
+  );
+}
 bookingRouter.delete(
   '/events/:id/checkout',
   requireAuth,

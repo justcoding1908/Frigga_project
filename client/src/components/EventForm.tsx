@@ -63,7 +63,7 @@ export function validateEvent(v: Values, seatsBooked = 0, now = new Date()): For
   if (!ends) errors.endsAt = 'End date and time are required';
   else if (starts && new Date(ends) <= new Date(starts)) errors.endsAt = 'End must be after the start';
 
-  if (v.address.trim().length > 200) errors.address = 'Address must be at most 200 characters';
+  if (v.address.trim().length > 300) errors.address = 'Address must be at most 300 characters';
 
   const capacity = Number(v.capacity);
   if (!v.capacity.trim() || !Number.isInteger(capacity) || capacity < 1 || capacity > 100_000) {
@@ -201,9 +201,16 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
             />
           </Field>
         </div>
-        <Field id="event-address" label="Address" error={errors.address}>
-          <input {...a11y('address')} value={values.address} onChange={(e) => set('address', e.target.value)} />
+        <Field id="event-address" label="Exact address" error={errors.address}>
+          <textarea
+            {...a11y('address')}
+            rows={3}
+            placeholder="Building or venue, street, area, nearby landmark"
+            value={values.address}
+            onChange={(e) => set('address', e.target.value)}
+          />
         </Field>
+        <p className="muted">People use this to reach you. Also drop the map pin at the entrance.</p>
         <Field id="event-capacity" label="Capacity" error={errors.capacity}>
           <input
             {...a11y('capacity')}

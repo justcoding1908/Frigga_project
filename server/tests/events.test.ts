@@ -82,6 +82,14 @@ describe('events CRUD', () => {
     expect((await request(app).get(`/api/events/${id}`)).status).toBe(404);
   });
 
+  it('will not delete an event that has started', async () => {
+    const { body } = await organizer.agent.post('/api/events').send(validEvent());
+    await Event.updateOne({ _id: body.event.id }, { startsAt: new Date(Date.now() - 60_000) });
+
+    expect((await organizer.agent.delete(`/api/events/${body.event.id}`)).status).toBe(400);
+    expect(await Event.exists({ _id: body.event.id })).toBeTruthy();
+  });
+
   it('rejects an update that makes endsAt before startsAt', async () => {
     const { body } = await organizer.agent.post('/api/events').send(validEvent());
     const res = await organizer.agent.patch(`/api/events/${body.event.id}`).send({ endsAt: inDays(1) });

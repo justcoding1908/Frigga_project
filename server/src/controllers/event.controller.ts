@@ -106,6 +106,8 @@ export async function updateEvent(req: Request, res: Response) {
 export async function deleteEvent(req: Request, res: Response) {
   const { id } = req.valid!.params as IdParams;
   const event = await findOwnedEvent(id, req.user!.id);
+  // Deleting refunds every ticket, so it closes at the same time as editing and cancelling.
+  if (event.startsAt <= new Date()) throw badRequest('Events that have started cannot be deleted');
   await Event.deleteOne({ _id: event._id });
   // Money first: a failure in the tidy-up below must not strand paid bookings.
   await closeBookingsForDeletedEvent(event._id);

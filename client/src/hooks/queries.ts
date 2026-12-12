@@ -6,6 +6,7 @@ import * as messagesApi from '../api/messages';
 import type { EventInput, EventSearch, User } from '../api/types';
 import type { PhotoChanges } from '../lib/photos';
 import { openCheckout } from '../lib/razorpay';
+import { openSimulatedCheckout } from '../lib/simulatedCheckout';
 
 export type SearchParams = Omit<EventSearch, 'page'>;
 
@@ -100,6 +101,16 @@ export function useBookSeat() {
   return useMutation({ mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId), onSettled: invalidate });
 }
 
+export function useHolds(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.myBookings, 'holds'],
+    queryFn: bookingsApi.listHolds,
+    enabled,
+    // Holds run out by themselves, so keep checking while there is one.
+    refetchInterval: (query) => (query.state.data?.length ? 30_000 : false),
+  });
+}
+
 export function useRefunds() {
   // Under the myBookings key, so it is refreshed and cleared along with the bookings.
   return useQuery({ queryKey: [...queryKeys.myBookings, 'refunds'], queryFn: bookingsApi.listRefunds });
@@ -113,7 +124,10 @@ export function useBuyTicket() {
       const checkout = await bookingsApi.startCheckout(eventId);
       let proof;
       try {
-        proof = await openCheckout(checkout, { description: title, name: buyer.name, email: buyer.email });
+        const details = { description: title, name: buyer.name, email: buyer.email };
+        proof = checkout.simulated
+          ? await openSimulatedCheckout(checkout, details, () => bookingsApi.simulatePayment(eventId))
+          : await openCheckout(checkout, details);
       } catch (err) {
         await bookingsApi.abandonCheckout(eventId);
         throw err;
@@ -129,6 +143,12 @@ export function useBuyTicket() {
     },
     onSettled: invalidate,
   });
+}
+
+/** Gives up a held seat without paying. */
+export function useReleaseHold() {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: (eventId: string) => bookingsApi.abandonCheckout(eventId), onSettled: invalidate });
 }
 
 export function useCancelBooking() {

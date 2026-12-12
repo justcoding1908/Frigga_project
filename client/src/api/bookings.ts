@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { Attendee, Checkout, MyBooking, PaymentProof, Refund, SeatsResult } from './types';
+import type { Attendee, Checkout, Hold, MyBooking, PaymentProof, Refund, SeatsResult } from './types';
 
 export async function bookSeat(eventId: string): Promise<SeatsResult> {
   const res = await api.post<SeatsResult>(`/events/${eventId}/bookings`);
@@ -21,6 +21,11 @@ export async function listRefunds(): Promise<Refund[]> {
   return res.data.refunds;
 }
 
+export async function listHolds(): Promise<Hold[]> {
+  const res = await api.get<{ holds: Hold[] }>('/bookings/me');
+  return res.data.holds;
+}
+
 export async function startCheckout(eventId: string): Promise<Checkout> {
   const res = await api.post<{ checkout: Checkout }>(`/events/${eventId}/checkout`);
   return res.data.checkout;
@@ -29,6 +34,12 @@ export async function startCheckout(eventId: string): Promise<Checkout> {
 export async function confirmCheckout(eventId: string, proof: PaymentProof): Promise<SeatsResult> {
   const res = await api.post<SeatsResult>(`/events/${eventId}/checkout/confirm`, proof);
   return res.data;
+}
+
+/** Simulated mode only: stands in for paying, and returns the proof a real payment would. */
+export async function simulatePayment(eventId: string): Promise<PaymentProof> {
+  const res = await api.post<{ proof: PaymentProof }>(`/events/${eventId}/checkout/simulate`);
+  return res.data.proof;
 }
 
 export async function abandonCheckout(eventId: string): Promise<void> {

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as bookingsApi from '../src/api/bookings';
 import type { EventItem, MyBooking } from '../src/api/types';
 import { BookingButton } from '../src/components/BookingButton';
@@ -40,6 +40,9 @@ function conflict(message: string) {
   } as AxiosResponse);
 }
 
+beforeEach(() => {
+  vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([]);
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('BookingButton', () => {
@@ -64,6 +67,19 @@ describe('BookingButton', () => {
     vi.spyOn(bookingsApi, 'listMyBookings').mockResolvedValue([]);
     renderWithProviders(<BookingButton event={makeEvent({ seatsLeft: 0, seatsBooked: 10 })} />, { user: makeUser() });
     expect(await screen.findByRole('button', { name: 'No seats left' })).toBeDisabled();
+  });
+
+  it('a held last seat can still be paid for or released', async () => {
+    vi.spyOn(bookingsApi, 'listMyBookings').mockResolvedValue([]);
+    vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([{ eventId: 'e1', amountPaid: 250 }]);
+    const release = vi.spyOn(bookingsApi, 'abandonCheckout').mockResolvedValue();
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={makeEvent({ seatsLeft: 0, price: 250 })} />, { user: makeUser() });
+
+    expect(await screen.findByRole('button', { name: 'Complete payment · ₹250' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'No seats left' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Release seat' }));
+    expect(release).toHaveBeenCalledWith('e1');
   });
 
   it('shows a disabled "This event has started" for past events', async () => {

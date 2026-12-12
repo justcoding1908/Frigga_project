@@ -2,7 +2,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { EventItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { useBookSeat, useBuyTicket, useCancelBooking, useMyBookings } from '../hooks/queries';
+import {
+  useBookSeat,
+  useBuyTicket,
+  useCancelBooking,
+  useHolds,
+  useMyBookings,
+  useReleaseHold,
+} from '../hooks/queries';
 import { formatPrice } from '../lib/money';
 import { ConfirmButton } from './ConfirmButton';
 
@@ -18,6 +25,8 @@ export function BookingButton({ event }: { event: EventItem }) {
   const location = useLocation();
   const isOwner = !!user && organizerId(event) === user.id;
   const bookings = useMyBookings(!!user && !isOwner);
+  const holds = useHolds(!!user && !isOwner);
+  const release = useReleaseHold();
   const book = useBookSeat();
   const buy = useBuyTicket();
   const cancel = useCancelBooking();
@@ -50,7 +59,7 @@ export function BookingButton({ event }: { event: EventItem }) {
     );
   }
 
-  if (bookings.isPending) {
+  if (bookings.isPending || holds.isPending) {
     return (
       <button type="button" className="btn btn-secondary is-loading" disabled>
         Checking your booking
@@ -73,10 +82,12 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   const booking = bookings.data?.find((b) => b.event.id === event.id);
-  const error = book.error ?? buy.error ?? cancel.error;
+  const hold = holds.data?.find((h) => h.eventId === event.id);
+  const error = book.error ?? buy.error ?? cancel.error ?? release.error;
   const resetErrors = () => {
     book.reset();
     buy.reset();
+    release.reset();
   };
   const cancelNow = () => {
     resetErrors();
@@ -106,6 +117,35 @@ export function BookingButton({ event }: { event: EventItem }) {
       >
         Cancel Booking
       </button>
+    );
+  } else if (hold) {
+    // Their own held seat counts as taken, so this comes before "No seats left".
+    button = (
+      <>
+        <p className="muted">A seat is held for you until you pay.</p>
+        <button
+          type="button"
+          className={`btn btn-primary${busy ? ' is-loading' : ''}`}
+          disabled={busy || release.isPending}
+          onClick={() => {
+            resetErrors();
+            buy.mutate({ eventId: event.id, title: event.title, buyer: user });
+          }}
+        >
+          Complete payment · {formatPrice(hold.amountPaid)}
+        </button>
+        <button
+          type="button"
+          className={`btn btn-secondary${release.isPending ? ' is-loading' : ''}`}
+          disabled={busy || release.isPending}
+          onClick={() => {
+            resetErrors();
+            release.mutate(event.id);
+          }}
+        >
+          Release seat
+        </button>
+      </>
     );
   } else if (event.seatsLeft <= 0 && !busy) {
     button = (

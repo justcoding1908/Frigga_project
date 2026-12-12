@@ -255,3 +255,14 @@
 .photo-list { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); list-style: none; margin: 0; padding: 0; }
 .photo-list li { display: grid; gap: var(--space-1); }
 .photo-list img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); }
+
+/* Keeps the line breaks the organizer typed. */
+.address {
+  white-space: pre-line;
+}
+
+/* Simulated payment window. Above the nav and the map. */
+.sim-overlay { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: var(--space-4); background: rgb(17 24 39 / 60%); }
+.sim-dialog { display: grid; gap: var(--space-3); width: 100%; max-width: 360px; box-shadow: var(--shadow-lg); }
+.sim-dialog h2,
+.sim-dialog p { margin: 0; }

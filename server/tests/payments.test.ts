@@ -117,6 +117,16 @@ describe('paid tickets', () => {
     expect((await checkout(user)).status).toBe(409);
   });
 
+  it('lists a seat held for payment only to its buyer, until it expires', async () => {
+    await checkout(user);
+    const holds = async (who: TestAccount) => (await who.agent.get('/api/bookings/me')).body.holds;
+
+    expect(await holds(user)).toEqual([{ eventId, amountPaid: 250 }]);
+    expect(await holds(other)).toEqual([]);
+    await expireHolds();
+    expect(await holds(user)).toEqual([]);
+  });
+
   it('rejects a forged signature, a wrong amount and another user', async () => {
     const { orderId } = (await checkout(user)).body.checkout;
     const good = gateway.pay(orderId, 25_000);
@@ -333,5 +343,13 @@ describe('paid tickets', () => {
     vi.spyOn(razorpay, 'isConfigured').mockReturnValue(false);
     expect((await checkout(user)).status).toBe(503);
     expect(await seatsTaken()).toBe(0);
+  });
+});
+
+describe('outside simulated mode', () => {
+  it('has no route for pretending to pay', async () => {
+    const user = await registerAs(app, 'user');
+    const res = await user.agent.post('/api/events/6566f0f0f0f0f0f0f0f0f0f0/checkout/simulate');
+    expect(res.status).toBe(404);
   });
 });

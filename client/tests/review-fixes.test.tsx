@@ -134,6 +134,7 @@ describe('login and sessions', () => {
   it('a failed bookings check offers a retry instead of "Book a Seat"', async () => {
     const { BookingButton } = await import('../src/components/BookingButton');
     vi.spyOn(bookingsApi, 'listMyBookings').mockRejectedValue(new Error('Server is down'));
+    vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([]);
     const startsAt = new Date(Date.now() + 864e5).toISOString();
     renderWithProviders(
       <BookingButton

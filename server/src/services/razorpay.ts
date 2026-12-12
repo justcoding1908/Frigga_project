@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env } from '../config/env';
+import { env, isSimulatedPayments } from '../config/env';
 import { HttpError } from '../utils/HttpError';
+import { simulatedGateway } from './simulatedGateway';
 
 const API = 'https://api.razorpay.com/v1';
 const TIMEOUT_MS = 15_000;
@@ -36,8 +37,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   return (await res.json()) as T;
 }
 
-/** The few Razorpay calls NearBuzz needs. An object, so tests can replace the network ones. */
-export const razorpay = {
+const liveGateway = {
   isConfigured: () => !!env.RAZORPAY_KEY_ID && !!env.RAZORPAY_KEY_SECRET,
   keyId: () => env.RAZORPAY_KEY_ID ?? '',
 
@@ -64,3 +64,11 @@ export const razorpay = {
     return a.length === b.length && timingSafeEqual(a, b);
   },
 };
+
+export type Gateway = typeof liveGateway;
+
+/**
+ * The few Razorpay calls NearBuzz needs, or the pretend version of them. An object, so tests can
+ * replace the network ones.
+ */
+export const razorpay: Gateway = isSimulatedPayments ? simulatedGateway : liveGateway;
