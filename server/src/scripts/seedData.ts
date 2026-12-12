@@ -4,7 +4,7 @@ import { CATEGORIES, Event, type Category } from '../models/Event';
 import { User } from '../models/User';
 
 /** Sample town the demo events are scattered around. Change this to seed somewhere else. */
-export const SEED_CENTER = { name: 'Lonavala, Maharashtra', lat: 18.7546, lng: 73.4062 };
+export const SEED_CENTER = { name: 'Jabalpur, Madhya Pradesh', lat: 23.1815, lng: 79.9864 };
 export const SEED_RADIUS_KM = 15;
 export const SEED_PASSWORD = 'nearbuzz123';
 export const SEED_ACCOUNTS = [
