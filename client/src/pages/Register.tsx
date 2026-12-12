@@ -42,6 +42,7 @@ export function Register() {
         />
         <input
           type="password"
+          autoComplete="new-password"
           aria-label="Password"
           placeholder="Password (8+ characters)"
           minLength={8}

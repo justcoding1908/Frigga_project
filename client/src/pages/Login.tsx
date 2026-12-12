@@ -31,10 +31,12 @@ export function Login() {
   return (
     <div className="page">
       <h1>Log in</h1>
-      <form className="form" onSubmit={onSubmit}>
-        <input type="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <form className="form" onSubmit={onSubmit} autoComplete="off">
+        <input type="email" name="email" autoComplete="off" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input
           type="password"
+          name="password"
+          autoComplete="off"
           aria-label="Password"
           placeholder="Password"
           value={password}
