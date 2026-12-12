@@ -3,6 +3,7 @@ import { photoUrl } from '../api/events';
 import type { EventItem } from '../api/types';
 import { formatDateTime } from '../lib/dates';
 import { formatPrice } from '../lib/money';
+import { CategoryIcon } from './CategoryIcon';
 
 export function SeatsLabel({ seatsLeft }: { seatsLeft: number }) {
   if (seatsLeft <= 0) return <span className="seats seats-none">No seats left</span>;
@@ -20,7 +21,9 @@ export function EventCard({ event }: { event: EventItem }) {
       {cover ? (
         <img className="event-cover" src={photoUrl(event.id, cover)} alt="" loading="lazy" />
       ) : (
-        <div className={`event-cover event-cover-empty badge-${event.category}`} aria-hidden="true" />
+        <div className={`event-cover event-cover-empty badge-${event.category}`} aria-hidden="true">
+          <CategoryIcon category={event.category} />
+        </div>
       )}
       <span className={`badge badge-${event.category}`}>{event.category}</span>
       <h3>

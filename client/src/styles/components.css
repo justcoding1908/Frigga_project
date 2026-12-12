@@ -236,7 +236,10 @@
 
 /* Photos */
 .event-cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
-.event-cover-empty { opacity: 0.18; }
+.event-cover-empty { display: grid; place-items: center; color: #fff; }
+/* "other" has no badge rule of its own; without this its placeholder would be white on white. */
+.event-cover-empty.badge-other { background: var(--cat-other); }
+.category-icon { width: 30%; max-width: 72px; height: auto; aspect-ratio: 1; }
 .gallery { display: grid; gap: var(--space-2); min-width: 0; }
 .gallery-main { display: block; width: 100%; max-height: 420px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
 .gallery-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
