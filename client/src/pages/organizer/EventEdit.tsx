@@ -1,4 +1,5 @@
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { organizerId } from '../../components/BookingButton';
@@ -11,6 +12,12 @@ export function EventEdit() {
   const { user } = useAuth();
   const { data: event, isPending, isFetchedAfterMount, error } = useEvent(id, { fresh: true });
   const update = useUpdateEvent(id);
+  const location = useLocation();
+  // Uploads that failed right after the event was created arrive in the navigation state.
+  const [photoErrors, setPhotoErrors] = useState<string[]>(
+    () => (location.state as { photoErrors?: string[] } | null)?.photoErrors ?? [],
+  );
+  const [attempt, setAttempt] = useState(0);
 
   if (error) {
     return (
@@ -42,14 +49,36 @@ export function EventEdit() {
     <div className="page">
       <h1>{started ? 'View event' : 'Edit event'}</h1>
       {started && <p className="alert alert-info">This event has started, so it can no longer be changed.</p>}
+      {photoErrors.length > 0 && (
+        <div className="alert alert-error" role="alert">
+          Your event is saved, but not every photo change went through:
+          <ul>
+            {photoErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <EventForm
-        key={event.id}
+        // A new attempt starts the form again from what the server now has.
+        key={`${event.id}-${attempt}`}
         event={event}
         readOnly={started}
         submitLabel="Save changes"
         busy={update.isPending}
         error={update.error}
-        onSubmit={(input) => update.mutate(input, { onSuccess: () => navigate('/organizer') })}
+        onSubmit={(input, photos) =>
+          update.mutate(
+            { input, photos },
+            {
+              onSuccess: (result) => {
+                if (result.photoErrors.length === 0) return navigate('/organizer');
+                setPhotoErrors(result.photoErrors);
+                setAttempt((n) => n + 1);
+              },
+            },
+          )
+        }
       />
     </div>
   );

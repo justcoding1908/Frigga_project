@@ -2,7 +2,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { EventItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { useBookSeat, useCancelBooking, useMyBookings } from '../hooks/queries';
+import { useBookSeat, useBuyTicket, useCancelBooking, useMyBookings } from '../hooks/queries';
+import { formatPrice } from '../lib/money';
+import { ConfirmButton } from './ConfirmButton';
 
 export function organizerId(event: EventItem): string | undefined {
   const o = event.organizer;
@@ -17,7 +19,9 @@ export function BookingButton({ event }: { event: EventItem }) {
   const isOwner = !!user && organizerId(event) === user.id;
   const bookings = useMyBookings(!!user && !isOwner);
   const book = useBookSeat();
+  const buy = useBuyTicket();
   const cancel = useCancelBooking();
+  const price = event.price ?? 0;
 
   if (loading) return null;
 
@@ -68,25 +72,42 @@ export function BookingButton({ event }: { event: EventItem }) {
     );
   }
 
-  const booked = bookings.data?.some((b) => b.event.id === event.id) ?? false;
-  const error = book.error ?? cancel.error;
+  const booking = bookings.data?.find((b) => b.event.id === event.id);
+  const error = book.error ?? buy.error ?? cancel.error;
+  const resetErrors = () => {
+    book.reset();
+    buy.reset();
+  };
+  const cancelNow = () => {
+    resetErrors();
+    cancel.mutate(event.id);
+  };
+  const busy = book.isPending || buy.isPending;
 
   let button;
-  if (booked) {
+  // While paying, the seat is held: don't let a refresh turn this into "No seats left".
+  if (booking?.amountPaid) {
+    button = (
+      <ConfirmButton
+        label="Cancel Booking"
+        question={`Cancel and get ${formatPrice(booking.amountPaid)} back?`}
+        confirmLabel="Yes, cancel and refund"
+        busy={cancel.isPending}
+        onConfirm={cancelNow}
+      />
+    );
+  } else if (booking) {
     button = (
       <button
         type="button"
         className={`btn btn-danger${cancel.isPending ? ' is-loading' : ''}`}
         disabled={cancel.isPending}
-        onClick={() => {
-          book.reset();
-          cancel.mutate(event.id);
-        }}
+        onClick={cancelNow}
       >
         Cancel Booking
       </button>
     );
-  } else if (event.seatsLeft <= 0) {
+  } else if (event.seatsLeft <= 0 && !busy) {
     button = (
       <button type="button" className="btn btn-secondary" disabled>
         No seats left
@@ -96,14 +117,16 @@ export function BookingButton({ event }: { event: EventItem }) {
     button = (
       <button
         type="button"
-        className={`btn btn-primary${book.isPending ? ' is-loading' : ''}`}
-        disabled={book.isPending}
+        className={`btn btn-primary${busy ? ' is-loading' : ''}`}
+        disabled={busy}
         onClick={() => {
           cancel.reset();
-          book.mutate(event.id);
+          resetErrors();
+          if (price > 0) buy.mutate({ eventId: event.id, title: event.title, buyer: user });
+          else book.mutate(event.id);
         }}
       >
-        Book a Seat
+        {price > 0 ? `Book a Seat · ${formatPrice(price)}` : 'Book a Seat'}
       </button>
     );
   }

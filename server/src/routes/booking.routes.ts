@@ -1,10 +1,21 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import * as bookings from '../controllers/booking.controller';
 import { requireAuth } from '../middleware/requireAuth';
 import { requireRole } from '../middleware/requireRole';
 import { validate } from '../middleware/validate';
-import { eventBookingParams } from '../schemas/booking';
+import { confirmCheckoutBody, eventBookingParams } from '../schemas/booking';
 import { asyncHandler } from '../utils/asyncHandler';
+
+// Each checkout reserves a seat and calls Razorpay, so one account can't loop on it.
+const checkoutLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => req.user!.id,
+  message: { error: 'Too many checkout attempts. Please wait a few minutes.' },
+});
 
 /** Mounted at /api. */
 export const bookingRouter = Router();
@@ -14,6 +25,25 @@ bookingRouter.post(
   requireAuth,
   validate({ params: eventBookingParams }),
   asyncHandler(bookings.createBooking),
+);
+bookingRouter.post(
+  '/events/:id/checkout',
+  requireAuth,
+  checkoutLimiter,
+  validate({ params: eventBookingParams }),
+  asyncHandler(bookings.createCheckout),
+);
+bookingRouter.post(
+  '/events/:id/checkout/confirm',
+  requireAuth,
+  validate({ params: eventBookingParams, body: confirmCheckoutBody }),
+  asyncHandler(bookings.confirmPayment),
+);
+bookingRouter.delete(
+  '/events/:id/checkout',
+  requireAuth,
+  validate({ params: eventBookingParams }),
+  asyncHandler(bookings.cancelCheckout),
 );
 bookingRouter.delete(
   '/events/:id/bookings/me',

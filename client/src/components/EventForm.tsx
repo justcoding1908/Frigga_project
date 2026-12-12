@@ -3,7 +3,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage } from '../api/client';
 import { CATEGORIES, type EventInput, type EventItem } from '../api/types';
 import { isoToLocalInput, localInputToIso } from '../lib/dates';
+import type { PhotoChanges } from '../lib/photos';
 import { LocationPicker, type LatLng } from './LocationPicker';
+import { PhotoPicker } from './PhotoPicker';
 
 interface Values {
   title: string;
@@ -13,6 +15,7 @@ interface Values {
   endsAt: string;
   address: string;
   capacity: string;
+  price: string;
   location: LatLng | null;
 }
 
@@ -28,6 +31,7 @@ function initialValues(event?: EventItem): Values {
       endsAt: '',
       address: '',
       capacity: '',
+      price: '0',
       location: null,
     };
   }
@@ -39,6 +43,7 @@ function initialValues(event?: EventItem): Values {
     endsAt: isoToLocalInput(event.endsAt),
     address: event.address,
     capacity: String(event.capacity),
+    price: String(event.price ?? 0),
     location: { lat: event.lat, lng: event.lng },
   };
 }
@@ -65,6 +70,11 @@ export function validateEvent(v: Values, seatsBooked = 0, now = new Date()): For
     errors.capacity = 'Capacity must be a whole number from 1 to 100000';
   } else if (capacity < seatsBooked) {
     errors.capacity = `Capacity cannot be lower than seats already booked (${seatsBooked})`;
+  }
+
+  const price = Number(v.price);
+  if (!v.price.trim() || !Number.isInteger(price) || price < 0 || price > 100_000) {
+    errors.price = 'Price must be a whole number of rupees from 0 to 100000';
   }
 
   if (!v.location) errors.location = 'Click the map to set the location';
@@ -108,12 +118,13 @@ interface Props {
   busy: boolean;
   error: unknown;
   readOnly?: boolean;
-  onSubmit: (input: EventInput) => void;
+  onSubmit: (input: EventInput, photos: PhotoChanges) => void;
 }
 
 export function EventForm({ event, submitLabel, busy, error, readOnly = false, onSubmit }: Props) {
   const [values, setValues] = useState(() => initialValues(event));
   const [errors, setErrors] = useState<FormErrors>({});
+  const [photos, setPhotos] = useState<PhotoChanges>({ add: [], remove: [] });
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
 
@@ -128,17 +139,21 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
     const found = validateEvent(values, event?.seatsBooked);
     setErrors(found);
     if (Object.keys(found).length > 0 || !values.location) return;
-    onSubmit({
-      title: values.title.trim(),
-      description: values.description.trim(),
-      category: values.category,
-      startsAt: localInputToIso(values.startsAt),
-      endsAt: localInputToIso(values.endsAt),
-      address: values.address.trim(),
-      capacity: Number(values.capacity),
-      lat: values.location.lat,
-      lng: values.location.lng,
-    });
+    onSubmit(
+      {
+        title: values.title.trim(),
+        description: values.description.trim(),
+        category: values.category,
+        startsAt: localInputToIso(values.startsAt),
+        endsAt: localInputToIso(values.endsAt),
+        address: values.address.trim(),
+        capacity: Number(values.capacity),
+        price: Number(values.price),
+        lat: values.location.lat,
+        lng: values.location.lng,
+      },
+      photos,
+    );
   }
 
   const details = serverDetails(error);
@@ -199,6 +214,17 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
             onChange={(e) => set('capacity', e.target.value)}
           />
         </Field>
+        <Field id="event-price" label="Ticket price (₹)" error={errors.price}>
+          <input
+            {...a11y('price')}
+            type="number"
+            min={0}
+            step={1}
+            value={values.price}
+            onChange={(e) => set('price', e.target.value)}
+          />
+        </Field>
+        <p className="muted">Enter 0 for a free event.</p>
 
         <div className="field">
           <span className="field-label">Location</span>
@@ -210,6 +236,8 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
           </p>
           {errors.location && <p className="field-error">{errors.location}</p>}
         </div>
+
+        <PhotoPicker eventId={event?.id} photoIds={event?.photoIds ?? []} value={photos} onChange={setPhotos} />
       </fieldset>
 
       {Object.keys(errors).length > 0 && (

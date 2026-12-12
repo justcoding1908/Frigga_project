@@ -92,6 +92,7 @@ describe('Event form', () => {
       endsAt: new Date(ends).toISOString(),
       address: '',
       capacity: 30,
+      price: 0,
       lat: 18.75,
       lng: 73.4,
     });

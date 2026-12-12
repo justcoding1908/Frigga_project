@@ -42,7 +42,11 @@ const eventSchema = new Schema(
     address: { type: String, default: '', trim: true, maxlength: 200 },
     capacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
     seatsBooked: { type: Number, required: true, default: 0, min: 0, validate: Number.isInteger },
+    // Ticket price in whole rupees; 0 is free.
+    price: { type: Number, required: true, default: 0, min: 0, max: 100_000, validate: Number.isInteger },
     organizer: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    // Ids of this event's EventPhoto documents; the first one is the cover.
+    photoIds: { type: [{ type: Schema.Types.ObjectId, ref: 'EventPhoto' }], default: [] },
   },
   {
     timestamps: true,

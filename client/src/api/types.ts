@@ -35,6 +35,10 @@ export interface EventItem {
   seatsBooked: number;
   seatsLeft: number;
   distanceKm?: number;
+  /** Whole rupees; 0 or absent is free. */
+  price?: number;
+  /** The first one is the cover. */
+  photoIds?: string[];
   organizer: { id?: string; _id?: string; name?: string } | string;
 }
 
@@ -66,9 +70,35 @@ export interface EventInput {
   lng: number;
   address: string;
   capacity: number;
+  price: number;
+}
+
+/** What the payment window needs. `amount` is in paise. */
+export interface Checkout {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  /** How long the seat is still held. */
+  expiresInSeconds: number;
+}
+
+export interface PaymentProof {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+export interface Refund {
+  id: string;
+  eventTitle: string;
+  amountPaid: number;
+  refundStatus: 'pending' | 'refunded';
+  cancelledAt: string | null;
 }
 
 export interface Booking {
+  amountPaid?: number;
   id: string;
   event: string | EventItem;
   user: string | { id?: string; _id?: string; name?: string; email?: string };
@@ -85,6 +115,15 @@ export interface MyBooking extends Omit<Booking, 'event'> {
 /** A booking from GET /events/:id/bookings, where `user` is populated. */
 export interface Attendee extends Omit<Booking, 'user'> {
   user: { id?: string; _id?: string; name: string; email: string };
+}
+
+/** A public question or comment on an event. */
+export interface EventMessage {
+  id: string;
+  text: string;
+  createdAt: string;
+  author: { id: string; name: string };
+  fromOrganizer: boolean;
 }
 
 export interface SeatsResult {

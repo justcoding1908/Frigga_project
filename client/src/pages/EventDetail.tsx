@@ -1,10 +1,13 @@
 import { useParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
-import { BookingButton } from '../components/BookingButton';
+import { BookingButton, organizerId } from '../components/BookingButton';
 import { SeatsLabel } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
+import { EventQuestions } from '../components/EventQuestions';
+import { PhotoGallery } from '../components/PhotoGallery';
 import { useEvent } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
+import { formatPrice } from '../lib/money';
 
 export function EventDetail() {
   const { id } = useParams();
@@ -26,6 +29,7 @@ export function EventDetail() {
   return (
     <div className="page">
       <div className="card event-detail">
+        <PhotoGallery key={event.id} eventId={event.id} photoIds={event.photoIds ?? []} title={event.title} />
         <span className={`badge badge-${event.category}`}>{event.category}</span>
         <h1>{event.title}</h1>
         <p className="muted">
@@ -34,11 +38,13 @@ export function EventDetail() {
         </p>
         {event.address && <p>{event.address}</p>}
         {event.description && <p>{event.description}</p>}
+        <p className="price">{formatPrice(event.price)}</p>
         <p>
           <SeatsLabel seatsLeft={event.seatsLeft} /> <span className="muted">of {event.capacity}</span>
         </p>
         <BookingButton event={event} />
       </div>
+      <EventQuestions key={event.id} eventId={event.id} organizerId={organizerId(event)} />
       <h2 style={{ marginTop: 'var(--space-5)' }}>Location</h2>
       <EventMap center={{ lat: event.lat, lng: event.lng }} radiusKm={0.5} events={[event]} />
     </div>

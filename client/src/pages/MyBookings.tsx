@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { MyBooking } from '../api/types';
-import { useCancelBooking, useMyBookings } from '../hooks/queries';
+import { ConfirmButton } from '../components/ConfirmButton';
+import { useCancelBooking, useMyBookings, useRefunds } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
+import { formatPrice } from '../lib/money';
 
 const startTime = (b: MyBooking) => new Date(b.event.startsAt).getTime();
 
@@ -26,10 +28,19 @@ function BookingCard({ booking }: { booking: MyBooking }) {
       </h3>
       <span className="meta">{formatDateTime(event.startsAt)}</span>
       {event.address && <span className="meta">{event.address}</span>}
+      {!!booking.amountPaid && <span className="meta">Paid {formatPrice(booking.amountPaid)}</span>}
       <div className="booking-area">
         {started ? (
           // The server doesn't allow cancelling once an event has started.
           <span className="muted">This event has started</span>
+        ) : booking.amountPaid ? (
+          <ConfirmButton
+            label="Cancel Booking"
+            question={`Cancel and get ${formatPrice(booking.amountPaid)} back?`}
+            confirmLabel="Yes, cancel and refund"
+            busy={cancel.isPending}
+            onConfirm={() => cancel.mutate(event.id)}
+          />
         ) : (
           <button
             type="button"
@@ -47,6 +58,33 @@ function BookingCard({ booking }: { booking: MyBooking }) {
         )}
       </div>
     </li>
+  );
+}
+
+function Refunds() {
+  const { data, error } = useRefunds();
+  if (error) {
+    return (
+      <p className="alert alert-error" role="alert">
+        Could not load your refunds: {errorMessage(error)}
+      </p>
+    );
+  }
+  if (!data?.length) return null;
+  return (
+    <section aria-label="Refunds">
+      <h2>Refunds</h2>
+      <ul className="refund-list">
+        {data.map((r) => (
+          <li key={r.id} className="card">
+            <strong>{r.eventTitle}</strong>
+            <span>
+              {formatPrice(r.amountPaid)} {r.refundStatus === 'refunded' ? 'refunded' : '— refund in progress'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -74,6 +112,7 @@ export function MyBookings() {
           ))}
         </ul>
       )}
+      <Refunds />
     </div>
   );
 }

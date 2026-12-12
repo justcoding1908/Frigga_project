@@ -1,7 +1,11 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as bookingsApi from '../api/bookings';
+import { errorMessage } from '../api/client';
 import * as eventsApi from '../api/events';
-import type { EventInput, EventSearch } from '../api/types';
+import * as messagesApi from '../api/messages';
+import type { EventInput, EventSearch, User } from '../api/types';
+import type { PhotoChanges } from '../lib/photos';
+import { openCheckout } from '../lib/razorpay';
 
 export type SearchParams = Omit<EventSearch, 'page'>;
 
@@ -12,6 +16,7 @@ export const queryKeys = {
   myEvents: ['myEvents'] as const,
   myBookings: ['myBookings'] as const,
   attendees: (eventId: string) => ['attendees', eventId] as const,
+  messages: (eventId: string) => ['messages', eventId] as const,
 };
 
 export function useSearchEvents(params: SearchParams, enabled = true) {
@@ -51,6 +56,33 @@ export function useAttendees(eventId: string | undefined) {
   });
 }
 
+export const MESSAGE_REFRESH_MS = 5000;
+
+/** Polls for new messages while the tab is visible. */
+export function useMessages(eventId: string) {
+  return useQuery({
+    queryKey: queryKeys.messages(eventId),
+    queryFn: () => messagesApi.listMessages(eventId),
+    refetchInterval: MESSAGE_REFRESH_MS,
+  });
+}
+
+export function usePostMessage(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => messagesApi.postMessage(eventId, text),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.messages(eventId) }),
+  });
+}
+
+export function useDeleteMessage(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => messagesApi.deleteMessage(eventId, messageId),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.messages(eventId) }),
+  });
+}
+
 /** Refreshes everything a booking or event change can affect. */
 function useInvalidateAll() {
   const qc = useQueryClient();
@@ -68,20 +100,84 @@ export function useBookSeat() {
   return useMutation({ mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId), onSettled: invalidate });
 }
 
+export function useRefunds() {
+  // Under the myBookings key, so it is refreshed and cleared along with the bookings.
+  return useQuery({ queryKey: [...queryKeys.myBookings, 'refunds'], queryFn: bookingsApi.listRefunds });
+}
+
+/** Hold a seat, pay in Razorpay's window, then confirm. Closing the window gives the seat back. */
+export function useBuyTicket() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async ({ eventId, title, buyer }: { eventId: string; title: string; buyer: User }) => {
+      const checkout = await bookingsApi.startCheckout(eventId);
+      let proof;
+      try {
+        proof = await openCheckout(checkout, { description: title, name: buyer.name, email: buyer.email });
+      } catch (err) {
+        await bookingsApi.abandonCheckout(eventId);
+        throw err;
+      }
+      if (!proof) return bookingsApi.abandonCheckout(eventId);
+      try {
+        await bookingsApi.confirmCheckout(eventId, proof);
+      } catch (err) {
+        throw new Error(
+          `${errorMessage(err)}. If you were charged, your booking will be confirmed or refunded automatically.`,
+        );
+      }
+    },
+    onSettled: invalidate,
+  });
+}
+
 export function useCancelBooking() {
   const invalidate = useInvalidateAll();
   return useMutation({ mutationFn: (eventId: string) => bookingsApi.cancelBooking(eventId), onSettled: invalidate });
 }
 
+/**
+ * Applies photo removals, then uploads. The event itself is already saved by now, so a
+ * failure is returned as a message rather than thrown.
+ */
+async function savePhotos(eventId: string, { add, remove }: PhotoChanges): Promise<string[]> {
+  const failures: string[] = [];
+  for (const photoId of remove) {
+    try {
+      await eventsApi.removePhoto(eventId, photoId);
+    } catch (err) {
+      failures.push(`Could not remove a photo: ${errorMessage(err)}`);
+    }
+  }
+  // One at a time, so the cover is the first photo picked.
+  for (const file of add) {
+    try {
+      await eventsApi.uploadPhoto(eventId, file);
+    } catch (err) {
+      failures.push(`${file.name}: ${errorMessage(err)}`);
+    }
+  }
+  return failures;
+}
+
 export function useCreateEvent() {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (input: EventInput) => eventsApi.createEvent(input), onSuccess: invalidate });
+  return useMutation({
+    mutationFn: async ({ input, photos }: { input: EventInput; photos: PhotoChanges }) => {
+      const event = await eventsApi.createEvent(input);
+      return { event, photoErrors: await savePhotos(event.id, photos) };
+    },
+    onSuccess: invalidate,
+  });
 }
 
 export function useUpdateEvent(id: string) {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: (input: Partial<EventInput>) => eventsApi.updateEvent(id, input),
+    mutationFn: async ({ input, photos }: { input: Partial<EventInput>; photos: PhotoChanges }) => {
+      const event = await eventsApi.updateEvent(id, input);
+      return { event, photoErrors: await savePhotos(id, photos) };
+    },
     onSuccess: invalidate,
   });
 }

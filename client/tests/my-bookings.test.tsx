@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as bookingsApi from '../src/api/bookings';
 import type { MyBooking } from '../src/api/types';
 import { MyBookings } from '../src/pages/MyBookings';
@@ -34,6 +34,9 @@ function booking(id: string, title: string, offsetDays: number): MyBooking {
   };
 }
 
+beforeEach(() => {
+  vi.spyOn(bookingsApi, 'listRefunds').mockResolvedValue([]);
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('My Bookings', () => {

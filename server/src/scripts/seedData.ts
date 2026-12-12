@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Booking } from '../models/Booking';
 import { CATEGORIES, Event, type Category } from '../models/Event';
+import { EventPhoto } from '../models/EventPhoto';
+import { Message } from '../models/Message';
 import { User } from '../models/User';
 
 /** Sample town the demo events are scattered around. Change this to seed somewhere else. */
@@ -48,6 +50,7 @@ export interface SeedEvent {
   address: string;
   capacity: number;
   seatsBooked: number;
+  price: number;
   organizerIndex: 0 | 1;
 }
 
@@ -93,14 +96,22 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
       address: `${(r).toFixed(1)} km from ${SEED_CENTER.name.split(',')[0]} centre`,
       capacity,
       seatsBooked,
+      // Every third event is free.
+      price: i % 3 === 0 ? 0 : [99, 149, 199, 299, 499][i % 5]!,
       organizerIndex: (i % 2) as 0 | 1,
     };
   });
 }
 
-/** Wipes users, events and bookings, then inserts the demo data. Assumes mongoose is connected. */
+/** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
 export async function seedDatabase(now = new Date()) {
-  await Promise.all([Booking.deleteMany({}), Event.deleteMany({}), User.deleteMany({})]);
+  await Promise.all([
+    Booking.deleteMany({}),
+    EventPhoto.deleteMany({}),
+    Message.deleteMany({}),
+    Event.deleteMany({}),
+    User.deleteMany({}),
+  ]);
   await Promise.all([User.init(), Event.init(), Booking.init()]);
 
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
