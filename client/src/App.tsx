@@ -5,6 +5,8 @@ import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { MyBookings } from './pages/MyBookings';
 import { Dashboard } from './pages/organizer/Dashboard';
+import { EventCreate } from './pages/organizer/EventCreate';
+import { EventEdit } from './pages/organizer/EventEdit';
 import { Register } from './pages/Register';
 import { RequireAuth } from './routes/RequireAuth';
 import { RequireRole } from './routes/RequireRole';
@@ -22,6 +24,8 @@ export function App() {
           <Route path="/bookings" element={<MyBookings />} />
           <Route element={<RequireRole role="organizer" />}>
             <Route path="/organizer" element={<Dashboard />} />
+            <Route path="/organizer/events/new" element={<EventCreate />} />
+            <Route path="/organizer/events/:id/edit" element={<EventEdit />} />
           </Route>
         </Route>
         <Route path="*" element={<div className="page">Page not found</div>} />

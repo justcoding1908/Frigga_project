@@ -8,3 +8,11 @@ afterEach(() => cleanup());
 vi.mock('../src/components/EventMap', () => ({
   EventMap: ({ events }: { events: { id: string }[] }) => <div data-testid="event-map">{events.length} markers</div>,
 }));
+
+vi.mock('../src/components/LocationPicker', () => ({
+  LocationPicker: ({ onChange }: { onChange: (p: { lat: number; lng: number }) => void }) => (
+    <button type="button" onClick={() => onChange({ lat: 18.75, lng: 73.4 })}>
+      Pick location
+    </button>
+  ),
+}));

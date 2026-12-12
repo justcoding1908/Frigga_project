@@ -178,6 +178,13 @@
 .card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; }
 .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); width: 100%; font-size: var(--text-sm); }
 
+.event-form { display: grid; gap: var(--space-3); max-width: 720px; }
+.event-form fieldset { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; border: 0; }
+.event-form .field-label { font-weight: 600; font-size: var(--text-sm); }
+.field-row { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.field textarea:focus-visible,
+.form textarea:focus-visible { resize: vertical; }
+
 /* My Bookings */
 .booking-card { display: flex; flex-direction: column; gap: var(--space-2); }
 .booking-card h3 { margin: 0; }
