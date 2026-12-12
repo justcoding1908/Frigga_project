@@ -29,3 +29,17 @@ export async function updateEvent(id: string, input: Partial<EventInput>): Promi
 export async function deleteEvent(id: string): Promise<void> {
   await api.delete(`/events/${id}`);
 }
+
+export function photoUrl(eventId: string, photoId: string): string {
+  return `${api.defaults.baseURL}/events/${eventId}/photos/${photoId}`;
+}
+
+export async function uploadPhoto(eventId: string, file: File): Promise<void> {
+  const body = new FormData();
+  body.append('photo', file);
+  await api.post(`/events/${eventId}/photos`, body);
+}
+
+export async function removePhoto(eventId: string, photoId: string): Promise<void> {
+  await api.delete(`/events/${eventId}/photos/${photoId}`);
+}

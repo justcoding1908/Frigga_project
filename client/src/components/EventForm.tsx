@@ -3,7 +3,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage } from '../api/client';
 import { CATEGORIES, type EventInput, type EventItem } from '../api/types';
 import { isoToLocalInput, localInputToIso } from '../lib/dates';
+import type { PhotoChanges } from '../lib/photos';
 import { LocationPicker, type LatLng } from './LocationPicker';
+import { PhotoPicker } from './PhotoPicker';
 
 interface Values {
   title: string;
@@ -108,12 +110,13 @@ interface Props {
   busy: boolean;
   error: unknown;
   readOnly?: boolean;
-  onSubmit: (input: EventInput) => void;
+  onSubmit: (input: EventInput, photos: PhotoChanges) => void;
 }
 
 export function EventForm({ event, submitLabel, busy, error, readOnly = false, onSubmit }: Props) {
   const [values, setValues] = useState(() => initialValues(event));
   const [errors, setErrors] = useState<FormErrors>({});
+  const [photos, setPhotos] = useState<PhotoChanges>({ add: [], remove: [] });
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
 
@@ -128,17 +131,20 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
     const found = validateEvent(values, event?.seatsBooked);
     setErrors(found);
     if (Object.keys(found).length > 0 || !values.location) return;
-    onSubmit({
-      title: values.title.trim(),
-      description: values.description.trim(),
-      category: values.category,
-      startsAt: localInputToIso(values.startsAt),
-      endsAt: localInputToIso(values.endsAt),
-      address: values.address.trim(),
-      capacity: Number(values.capacity),
-      lat: values.location.lat,
-      lng: values.location.lng,
-    });
+    onSubmit(
+      {
+        title: values.title.trim(),
+        description: values.description.trim(),
+        category: values.category,
+        startsAt: localInputToIso(values.startsAt),
+        endsAt: localInputToIso(values.endsAt),
+        address: values.address.trim(),
+        capacity: Number(values.capacity),
+        lat: values.location.lat,
+        lng: values.location.lng,
+      },
+      photos,
+    );
   }
 
   const details = serverDetails(error);
@@ -210,6 +216,8 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
           </p>
           {errors.location && <p className="field-error">{errors.location}</p>}
         </div>
+
+        <PhotoPicker eventId={event?.id} photoIds={event?.photoIds ?? []} value={photos} onChange={setPhotos} />
       </fieldset>
 
       {Object.keys(errors).length > 0 && (

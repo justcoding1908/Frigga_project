@@ -13,7 +13,18 @@ export function EventCreate() {
         submitLabel="Create event"
         busy={create.isPending}
         error={create.error}
-        onSubmit={(input) => create.mutate(input, { onSuccess: () => navigate('/organizer') })}
+        onSubmit={(input, photos) =>
+          create.mutate(
+            { input, photos },
+            {
+              onSuccess: ({ event, photoErrors }) => {
+                if (photoErrors.length === 0) return navigate('/organizer');
+                // The event exists now: continue on its edit page rather than create it twice.
+                navigate(`/organizer/events/${event.id}/edit`, { replace: true, state: { photoErrors } });
+              },
+            },
+          )
+        }
       />
     </div>
   );

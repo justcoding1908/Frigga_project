@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { Booking } from '../models/Booking';
 import { CATEGORIES, Event, type Category } from '../models/Event';
+import { EventPhoto } from '../models/EventPhoto';
+import { Message } from '../models/Message';
 import { User } from '../models/User';
 
 /** Sample town the demo events are scattered around. Change this to seed somewhere else. */
@@ -98,9 +100,15 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
   });
 }
 
-/** Wipes users, events and bookings, then inserts the demo data. Assumes mongoose is connected. */
+/** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
 export async function seedDatabase(now = new Date()) {
-  await Promise.all([Booking.deleteMany({}), Event.deleteMany({}), User.deleteMany({})]);
+  await Promise.all([
+    Booking.deleteMany({}),
+    EventPhoto.deleteMany({}),
+    Message.deleteMany({}),
+    Event.deleteMany({}),
+    User.deleteMany({}),
+  ]);
   await Promise.all([User.init(), Event.init(), Booking.init()]);
 
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);

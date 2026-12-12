@@ -35,6 +35,8 @@ export interface EventItem {
   seatsBooked: number;
   seatsLeft: number;
   distanceKm?: number;
+  /** The first one is the cover. */
+  photoIds?: string[];
   organizer: { id?: string; _id?: string; name?: string } | string;
 }
 
@@ -85,6 +87,15 @@ export interface MyBooking extends Omit<Booking, 'event'> {
 /** A booking from GET /events/:id/bookings, where `user` is populated. */
 export interface Attendee extends Omit<Booking, 'user'> {
   user: { id?: string; _id?: string; name: string; email: string };
+}
+
+/** A public question or comment on an event. */
+export interface EventMessage {
+  id: string;
+  text: string;
+  createdAt: string;
+  author: { id: string; name: string };
+  fromOrganizer: boolean;
 }
 
 export interface SeatsResult {
