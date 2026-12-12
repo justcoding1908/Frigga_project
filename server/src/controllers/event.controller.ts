@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { FilterQuery } from 'mongoose';
-import { Booking } from '../models/Booking';
+import { closeBookingsForDeletedEvent } from '../services/payment.service';
 import { Event, type EventAttrs } from '../models/Event';
 import { EventPhoto } from '../models/EventPhoto';
 import { Message } from '../models/Message';
@@ -107,8 +107,8 @@ export async function deleteEvent(req: Request, res: Response) {
   const { id } = req.valid!.params as IdParams;
   const event = await findOwnedEvent(id, req.user!.id);
   await Event.deleteOne({ _id: event._id });
-  await Booking.deleteMany({ event: event._id });
   await EventPhoto.deleteMany({ event: event._id });
   await Message.deleteMany({ event: event._id });
+  await closeBookingsForDeletedEvent(event._id);
   res.status(204).end();
 }

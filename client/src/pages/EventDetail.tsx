@@ -7,6 +7,7 @@ import { EventQuestions } from '../components/EventQuestions';
 import { PhotoGallery } from '../components/PhotoGallery';
 import { useEvent } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
+import { formatPrice } from '../lib/money';
 
 export function EventDetail() {
   const { id } = useParams();
@@ -37,6 +38,7 @@ export function EventDetail() {
         </p>
         {event.address && <p>{event.address}</p>}
         {event.description && <p>{event.description}</p>}
+        <p className="price">{formatPrice(event.price)}</p>
         <p>
           <SeatsLabel seatsLeft={event.seatsLeft} /> <span className="muted">of {event.capacity}</span>
         </p>

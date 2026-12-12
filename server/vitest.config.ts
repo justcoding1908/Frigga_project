@@ -12,6 +12,9 @@ export default defineConfig({
       NODE_ENV: 'test',
       JWT_SECRET: 'test-secret-that-is-at-least-32-characters-long',
       CLIENT_ORIGIN: 'http://localhost:5173',
+      // Fake keys, set here so a developer's real ones in .env are never used by tests.
+      RAZORPAY_KEY_ID: 'rzp_test_fake',
+      RAZORPAY_KEY_SECRET: 'fake-razorpay-secret',
     },
   },
 });

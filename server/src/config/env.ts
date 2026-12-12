@@ -14,6 +14,12 @@ const envSchema = z.object({
     .url()
     .refine((v) => !v.includes('*'), 'CLIENT_ORIGIN must be an exact origin, not a wildcard')
     .transform((v) => v.replace(/\/+$/, '')),
+  // Optional: without them, free events work and paid checkout is unavailable.
+  RAZORPAY_KEY_ID: z.preprocess(
+    (v) => v || undefined,
+    z.string().startsWith('rzp_test_', 'Only Razorpay test keys (rzp_test_…) are allowed').optional(),
+  ),
+  RAZORPAY_KEY_SECRET: z.preprocess((v) => v || undefined, z.string().optional()),
 });
 
 const parsed = envSchema.safeParse(process.env);

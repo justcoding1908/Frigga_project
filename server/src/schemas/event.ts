@@ -16,10 +16,11 @@ const eventFields = {
   lng: z.number().min(-180).max(180),
   address: z.string().trim().max(200).default(''),
   capacity: z.number().int().min(1).max(100_000),
+  price: z.number().int().min(0).max(100_000),
 };
 
 export const createEventBody = z
-  .object(eventFields)
+  .object({ ...eventFields, price: eventFields.price.default(0) })
   .strict()
   .refine((e) => e.endsAt > e.startsAt, { message: 'endsAt must be after startsAt', path: ['endsAt'] })
   .refine((e) => e.startsAt > new Date(), { message: 'startsAt must be in the future', path: ['startsAt'] });
@@ -36,6 +37,7 @@ export const updateEventBody = z
     lng: eventFields.lng,
     address: z.string().trim().max(200),
     capacity: eventFields.capacity,
+    price: eventFields.price,
   })
   .partial()
   .strict()

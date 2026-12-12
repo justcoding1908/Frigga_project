@@ -50,6 +50,7 @@ export interface SeedEvent {
   address: string;
   capacity: number;
   seatsBooked: number;
+  price: number;
   organizerIndex: 0 | 1;
 }
 
@@ -95,6 +96,8 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
       address: `${(r).toFixed(1)} km from ${SEED_CENTER.name.split(',')[0]} centre`,
       capacity,
       seatsBooked,
+      // Every third event is free.
+      price: i % 3 === 0 ? 0 : [99, 149, 199, 299, 499][i % 5]!,
       organizerIndex: (i % 2) as 0 | 1,
     };
   });

@@ -1,5 +1,5 @@
 import { api } from './client';
-import type { Attendee, MyBooking, SeatsResult } from './types';
+import type { Attendee, Checkout, MyBooking, PaymentProof, Refund, SeatsResult } from './types';
 
 export async function bookSeat(eventId: string): Promise<SeatsResult> {
   const res = await api.post<SeatsResult>(`/events/${eventId}/bookings`);
@@ -14,6 +14,25 @@ export async function cancelBooking(eventId: string): Promise<SeatsResult> {
 export async function listMyBookings(): Promise<MyBooking[]> {
   const res = await api.get<{ bookings: MyBooking[] }>('/bookings/me');
   return res.data.bookings;
+}
+
+export async function listRefunds(): Promise<Refund[]> {
+  const res = await api.get<{ refunds: Refund[] }>('/bookings/me');
+  return res.data.refunds;
+}
+
+export async function startCheckout(eventId: string): Promise<Checkout> {
+  const res = await api.post<{ checkout: Checkout }>(`/events/${eventId}/checkout`);
+  return res.data.checkout;
+}
+
+export async function confirmCheckout(eventId: string, proof: PaymentProof): Promise<SeatsResult> {
+  const res = await api.post<SeatsResult>(`/events/${eventId}/checkout/confirm`, proof);
+  return res.data;
+}
+
+export async function abandonCheckout(eventId: string): Promise<void> {
+  await api.delete(`/events/${eventId}/checkout`);
 }
 
 export async function listAttendees(eventId: string): Promise<Attendee[]> {

@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDb, disconnectDb } from './db/connect';
+import { sweepPayments } from './services/payment.service';
 
 async function main() {
   await connectDb(env.MONGO_URI);
@@ -9,7 +10,18 @@ async function main() {
     console.log(`NearBuzz API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });
 
+  // Expired payment holds, late payments and unfinished refunds. Never two sweeps at once.
+  let sweeping = false;
+  const sweeper = setInterval(() => {
+    if (sweeping) return;
+    sweeping = true;
+    sweepPayments()
+      .catch((err) => console.error('Payment sweep failed:', err))
+      .finally(() => (sweeping = false));
+  }, 60_000);
+
   const shutdown = () => {
+    clearInterval(sweeper);
     server.close(() => {
       void disconnectDb().finally(() => process.exit(0));
     });

@@ -1,0 +1,66 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { env } from '../config/env';
+import { HttpError } from '../utils/HttpError';
+
+const API = 'https://api.razorpay.com/v1';
+const TIMEOUT_MS = 15_000;
+
+export interface RazorpayPayment {
+  id: string;
+  order_id: string;
+  status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed';
+  /** Paise. */
+  amount: number;
+  amount_refunded: number;
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64');
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      method,
+      headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    throw new HttpError(502, 'Could not reach the payment provider');
+  }
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null)) as { error?: { description?: string } } | null;
+    // The provider's message is for our logs only: it can describe the account.
+    console.error(`Razorpay ${method} ${path} failed: ${res.status} ${detail?.error?.description ?? ''}`);
+    throw new HttpError(502, 'The payment provider refused the request');
+  }
+  return (await res.json()) as T;
+}
+
+/** The few Razorpay calls NearBuzz needs. An object, so tests can replace the network ones. */
+export const razorpay = {
+  isConfigured: () => !!env.RAZORPAY_KEY_ID && !!env.RAZORPAY_KEY_SECRET,
+  keyId: () => env.RAZORPAY_KEY_ID ?? '',
+
+  createOrder: (amount: number, receipt: string) =>
+    call<{ id: string }>('POST', '/orders', { amount, currency: 'INR', receipt }),
+
+  orderPayments: async (orderId: string) =>
+    (await call<{ items: RazorpayPayment[] }>('GET', `/orders/${encodeURIComponent(orderId)}/payments`)).items,
+
+  fetchPayment: (paymentId: string) => call<RazorpayPayment>('GET', `/payments/${encodeURIComponent(paymentId)}`),
+
+  capture: (paymentId: string, amount: number) =>
+    call<RazorpayPayment>('POST', `/payments/${encodeURIComponent(paymentId)}/capture`, { amount, currency: 'INR' }),
+
+  refund: (paymentId: string, amount: number) =>
+    call<{ id: string }>('POST', `/payments/${encodeURIComponent(paymentId)}/refund`, { amount }),
+
+  /** Checkout signs "order_id|payment_id" with our secret, so only Razorpay can produce it. */
+  verifySignature(orderId: string, paymentId: string, signature: string): boolean {
+    if (!env.RAZORPAY_KEY_SECRET) return false;
+    const expected = createHmac('sha256', env.RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
+    const a = Buffer.from(expected);
+    const b = Buffer.from(signature);
+    return a.length === b.length && timingSafeEqual(a, b);
+  },
+};

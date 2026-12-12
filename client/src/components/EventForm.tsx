@@ -15,6 +15,7 @@ interface Values {
   endsAt: string;
   address: string;
   capacity: string;
+  price: string;
   location: LatLng | null;
 }
 
@@ -30,6 +31,7 @@ function initialValues(event?: EventItem): Values {
       endsAt: '',
       address: '',
       capacity: '',
+      price: '0',
       location: null,
     };
   }
@@ -41,6 +43,7 @@ function initialValues(event?: EventItem): Values {
     endsAt: isoToLocalInput(event.endsAt),
     address: event.address,
     capacity: String(event.capacity),
+    price: String(event.price ?? 0),
     location: { lat: event.lat, lng: event.lng },
   };
 }
@@ -67,6 +70,11 @@ export function validateEvent(v: Values, seatsBooked = 0, now = new Date()): For
     errors.capacity = 'Capacity must be a whole number from 1 to 100000';
   } else if (capacity < seatsBooked) {
     errors.capacity = `Capacity cannot be lower than seats already booked (${seatsBooked})`;
+  }
+
+  const price = Number(v.price);
+  if (!v.price.trim() || !Number.isInteger(price) || price < 0 || price > 100_000) {
+    errors.price = 'Price must be a whole number of rupees from 0 to 100000';
   }
 
   if (!v.location) errors.location = 'Click the map to set the location';
@@ -140,6 +148,7 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
         endsAt: localInputToIso(values.endsAt),
         address: values.address.trim(),
         capacity: Number(values.capacity),
+        price: Number(values.price),
         lat: values.location.lat,
         lng: values.location.lng,
       },
@@ -205,6 +214,17 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
             onChange={(e) => set('capacity', e.target.value)}
           />
         </Field>
+        <Field id="event-price" label="Ticket price (₹)" error={errors.price}>
+          <input
+            {...a11y('price')}
+            type="number"
+            min={0}
+            step={1}
+            value={values.price}
+            onChange={(e) => set('price', e.target.value)}
+          />
+        </Field>
+        <p className="muted">Enter 0 for a free event.</p>
 
         <div className="field">
           <span className="field-label">Location</span>

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { useAttendees, useEvent } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
+import { formatPrice } from '../../lib/money';
 
 /** The server only returns this list to the event's own organizer (403 otherwise). */
 export function Attendees() {
@@ -31,6 +32,7 @@ export function Attendees() {
             <tr>
               <th scope="col">Name</th>
               <th scope="col">Email</th>
+              <th scope="col">Paid</th>
               <th scope="col">Booked at</th>
             </tr>
           </thead>
@@ -42,6 +44,7 @@ export function Attendees() {
                 <td data-label="Email">
                   <a href={`mailto:${b.user.email}`}>{b.user.email}</a>
                 </td>
+                <td data-label="Paid">{formatPrice(b.amountPaid)}</td>
                 <td data-label="Booked at">{formatDateTime(b.createdAt)}</td>
               </tr>
             ))}

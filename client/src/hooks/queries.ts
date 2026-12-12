@@ -3,8 +3,9 @@ import * as bookingsApi from '../api/bookings';
 import { errorMessage } from '../api/client';
 import * as eventsApi from '../api/events';
 import * as messagesApi from '../api/messages';
-import type { EventInput, EventSearch } from '../api/types';
+import type { EventInput, EventSearch, User } from '../api/types';
 import type { PhotoChanges } from '../lib/photos';
+import { openCheckout } from '../lib/razorpay';
 
 export type SearchParams = Omit<EventSearch, 'page'>;
 
@@ -97,6 +98,37 @@ function useInvalidateAll() {
 export function useBookSeat() {
   const invalidate = useInvalidateAll();
   return useMutation({ mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId), onSettled: invalidate });
+}
+
+export function useRefunds() {
+  // Under the myBookings key, so it is refreshed and cleared along with the bookings.
+  return useQuery({ queryKey: [...queryKeys.myBookings, 'refunds'], queryFn: bookingsApi.listRefunds });
+}
+
+/** Hold a seat, pay in Razorpay's window, then confirm. Closing the window gives the seat back. */
+export function useBuyTicket() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: async ({ eventId, title, buyer }: { eventId: string; title: string; buyer: User }) => {
+      const checkout = await bookingsApi.startCheckout(eventId);
+      let proof;
+      try {
+        proof = await openCheckout(checkout, { description: title, name: buyer.name, email: buyer.email });
+      } catch (err) {
+        await bookingsApi.abandonCheckout(eventId);
+        throw err;
+      }
+      if (!proof) return bookingsApi.abandonCheckout(eventId);
+      try {
+        await bookingsApi.confirmCheckout(eventId, proof);
+      } catch (err) {
+        throw new Error(
+          `${errorMessage(err)}. If you were charged, your booking will be confirmed or refunded automatically.`,
+        );
+      }
+    },
+    onSettled: invalidate,
+  });
 }
 
 export function useCancelBooking() {

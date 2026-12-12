@@ -4,6 +4,7 @@ import type { EventItem } from '../../api/types';
 import { ConfirmButton } from '../../components/ConfirmButton';
 import { useDeleteEvent, useMyEvents } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
+import { formatPrice } from '../../lib/money';
 
 const startTime = (e: EventItem) => new Date(e.startsAt).getTime();
 
@@ -28,6 +29,7 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
       <span className="meta">
         {event.seatsBooked} of {event.capacity} seats booked
       </span>
+      <span className="meta">{formatPrice(event.price)}</span>
       <div className="card-actions">
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/edit`}>
           {started ? 'View' : 'Edit'}
@@ -37,7 +39,7 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
         </Link>
         <ConfirmButton
           label="Delete"
-          question="Delete this event and its bookings?"
+          question="Delete this event and its bookings? Paid tickets are refunded."
           confirmLabel="Yes, delete"
           busy={remove.isPending}
           onConfirm={() => remove.mutate(event.id)}
