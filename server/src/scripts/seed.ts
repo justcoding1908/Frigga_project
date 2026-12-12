@@ -17,12 +17,13 @@ async function main() {
   await connectDb(env.MONGO_URI);
   console.log(`Seeding ${env.MONGO_URI.replace(/\/\/[^@]*@/, '//***@')} …`);
 
-  const { users, events } = await seedDatabase();
-  const nearlyFull = events.filter((e) => e.capacity - e.seatsBooked <= 2);
+  const { users, events, bookings } = await seedDatabase();
+  const full = events.filter((e) => e.seatsBooked >= e.capacity);
+  const nearlyFull = events.filter((e) => e.seatsBooked < e.capacity && e.capacity - e.seatsBooked <= 2);
   const categories = new Set(events.map((e) => e.category));
 
-  console.log(`\nCreated ${users.length} users and ${events.length} events`);
-  console.log(`  ${categories.size} categories, ${nearlyFull.length} nearly full`);
+  console.log(`\nCreated ${users.length} users, ${events.length} events and ${bookings.length} bookings`);
+  console.log(`  ${categories.size} categories, ${nearlyFull.length} nearly full, ${full.length} full`);
   console.log(`  all within ${SEED_RADIUS_KM} km of ${SEED_CENTER.name} (lat ${SEED_CENTER.lat}, lng ${SEED_CENTER.lng})`);
   console.log(`\nDemo logins (password: ${SEED_PASSWORD})`);
   for (const a of SEED_ACCOUNTS) console.log(`  ${a.role.padEnd(9)} ${a.email}`);

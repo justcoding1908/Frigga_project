@@ -3,6 +3,7 @@ import { Booking } from '../models/Booking';
 import { CATEGORIES, Event, type Category } from '../models/Event';
 import { EventPhoto } from '../models/EventPhoto';
 import { Message } from '../models/Message';
+import { SimulatedPayment } from '../models/SimulatedPayment';
 import { User } from '../models/User';
 
 /** Sample town the demo events are scattered around. Change this to seed somewhere else. */
@@ -14,6 +15,21 @@ export const SEED_ACCOUNTS = [
   { name: 'Arjun Desai', email: 'arjun.organizer@nearbuzz.test', role: 'organizer' },
   { name: 'Priya Shah', email: 'priya.user@nearbuzz.test', role: 'user' },
 ] as const;
+
+/** Made-up people who fill the attendee lists. */
+export const SEED_ATTENDEES = [
+  'Aarav Sharma', 'Aditi Verma', 'Akash Tiwari', 'Ananya Iyer', 'Ankit Dubey', 'Bhavna Patel',
+  'Chirag Jain', 'Deepika Nair', 'Devansh Mishra', 'Farah Khan', 'Gaurav Soni', 'Harshita Rao',
+  'Ishaan Gupta', 'Jaya Pillai', 'Karan Malhotra', 'Kavya Reddy', 'Manish Yadav', 'Meera Joshi',
+  'Mohit Agrawal', 'Neha Singh', 'Nikhil Chouhan', 'Pooja Bansal', 'Rahul Saxena', 'Ritika Das',
+  'Rohan Mehta', 'Sakshi Pandey', 'Sameer Ansari', 'Shreya Ghosh', 'Tanvi Kapoor', 'Vikram Thakur',
+].map((name) => ({ name, email: `${name.toLowerCase().replace(' ', '.')}@nearbuzz.test`, role: 'user' as const }));
+
+/** No event gets more seeded bookings than this, so the numbers stay believable. */
+export const MAX_SEED_BOOKINGS = 28;
+const FULL_EVENT = 11;
+/** Events the demo user has booked. Both are free. */
+const DEMO_USER_EVENTS = [0, 9];
 
 const TITLES: Record<Category, string[]> = {
   music: ['Sunset Acoustic Evening', 'Monsoon Jazz Night', 'Open Mic at the Lake'],
@@ -49,12 +65,13 @@ export interface SeedEvent {
   lng: number;
   address: string;
   capacity: number;
-  seatsBooked: number;
+  /** Emails of the people booked. The seat count comes from this list. */
+  attendees: string[];
   price: number;
   organizerIndex: 0 | 1;
 }
 
-/** Builds ~25 upcoming events within SEED_RADIUS_KM of SEED_CENTER: at least 2 per category, 4 nearly full. */
+/** Builds ~25 upcoming events within SEED_RADIUS_KM of SEED_CENTER: at least 2 per category, 4 nearly full, 1 full. */
 export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
   const random = rng(20261211);
   const kmPerDegLat = 111.32;
@@ -77,10 +94,29 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
     startsAt.setHours(hour, 0, 0, 0);
     const endsAt = new Date(startsAt.getTime() + (1 + Math.floor(random() * 4)) * 3600_000);
 
-    const capacity = 10 + Math.floor(random() * 141); // 10–150
-    const nearlyFull = i % 6 === 2; // indexes 2, 8, 14, 20 -> 4 events
-    const seatsLeft = 1 + (Math.floor(i / 6) % 2); // alternates 1, 2, 1, 2
-    const seatsBooked = nearlyFull ? capacity - seatsLeft : 0;
+    // Indexes 2, 8, 14, 20 are nearly full (1 or 2 seats left, alternating) and one is full.
+    // Those are small events, so the people booked can fill them.
+    const nearlyFull = i % 6 === 2;
+    const full = i === FULL_EVENT;
+    const seatsLeft = full ? 0 : 1 + (Math.floor(i / 6) % 2);
+    let capacity: number;
+    let booked: number;
+    if (nearlyFull || full) {
+      booked = 12 + Math.floor(random() * (MAX_SEED_BOOKINGS - 11)); // 12–28
+      capacity = booked + seatsLeft;
+    } else {
+      capacity = 20 + Math.floor(random() * 131); // 20–150
+      booked = Math.floor(random() * (Math.min(MAX_SEED_BOOKINGS, capacity * 0.6) + 1));
+    }
+
+    // A shuffled copy of the attendees, so each event gets a different crowd.
+    const pool = SEED_ATTENDEES.map((a) => a.email);
+    for (let j = pool.length - 1; j > 0; j--) {
+      const k = Math.floor(random() * (j + 1));
+      [pool[j], pool[k]] = [pool[k]!, pool[j]!];
+    }
+    const attendees = pool.slice(0, booked);
+    if (DEMO_USER_EVENTS.includes(i)) attendees.push(SEED_ACCOUNTS[2].email);
 
     const titles = TITLES[category];
     const title = titles[Math.floor(i / CATEGORIES.length) % titles.length]!;
@@ -95,7 +131,7 @@ export function buildSeedEvents(now = new Date(), count = 25): SeedEvent[] {
       lng: Math.round(lng * 1e6) / 1e6,
       address: `${(r).toFixed(1)} km from ${SEED_CENTER.name.split(',')[0]} centre`,
       capacity,
-      seatsBooked,
+      attendees,
       // Every third event is free.
       price: i % 3 === 0 ? 0 : [99, 149, 199, 299, 499][i % 5]!,
       organizerIndex: (i % 2) as 0 | 1,
@@ -109,22 +145,38 @@ export async function seedDatabase(now = new Date()) {
     Booking.deleteMany({}),
     EventPhoto.deleteMany({}),
     Message.deleteMany({}),
+    SimulatedPayment.deleteMany({}),
     Event.deleteMany({}),
     User.deleteMany({}),
   ]);
   await Promise.all([User.init(), Event.init(), Booking.init()]);
 
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
-  const users = await User.insertMany(SEED_ACCOUNTS.map((a) => ({ ...a, passwordHash })));
+  const users = await User.insertMany([...SEED_ACCOUNTS, ...SEED_ATTENDEES].map((a) => ({ ...a, passwordHash })));
   const organizers = users.filter((u) => u.role === 'organizer');
+  const userIds = new Map(users.map((u) => [u.email, u._id]));
 
+  const seeds = buildSeedEvents(now);
   const events = await Event.insertMany(
-    buildSeedEvents(now).map(({ lat, lng, organizerIndex, ...e }) => ({
+    seeds.map(({ lat, lng, organizerIndex, attendees, ...e }) => ({
       ...e,
+      seatsBooked: attendees.length,
       location: { type: 'Point', coordinates: [lng, lat] },
       organizer: organizers[organizerIndex]!._id,
     })),
   );
 
-  return { users, events };
+  // No payment is recorded, even for paid events: nobody paid, so there is nothing to refund.
+  const bookings = await Booking.insertMany(
+    seeds.flatMap((seed, i) =>
+      seed.attendees.map((email) => ({
+        event: events[i]!._id,
+        user: userIds.get(email)!,
+        status: 'active',
+        eventTitle: seed.title,
+      })),
+    ),
+  );
+
+  return { users, events, bookings };
 }
