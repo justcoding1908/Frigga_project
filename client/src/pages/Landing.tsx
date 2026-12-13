@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CATEGORIES } from '../api/types';
+import { useTitle } from '../hooks/useTitle';
 
 const PATHS = [
   {
@@ -25,6 +26,7 @@ const PATHS = [
 
 /** The first thing a signed-out visitor sees: pick which kind of account to use. */
 export function Landing() {
+  useTitle();
   return (
     <div className="page landing">
       <div className="landing-stickers" aria-hidden="true">

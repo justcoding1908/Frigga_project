@@ -41,3 +41,7 @@
   .event-layout { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'gallery gallery' 'head panel' 'body panel'; column-gap: var(--space-5); }
   .booking-panel { position: sticky; top: calc(var(--nav-height) + var(--space-4)); }
 }
+
+/* The footer stays at the bottom of short pages. */
+#root { display: flex; flex-direction: column; min-height: 100vh; }
+main { width: 100%; margin-bottom: var(--space-6); }

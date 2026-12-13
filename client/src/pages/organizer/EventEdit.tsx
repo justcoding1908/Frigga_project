@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { organizerId } from '../../components/BookingButton';
 import { EventForm } from '../../components/EventForm';
 import { useEvent, useUpdateEvent } from '../../hooks/queries';
+import { useTitle } from '../../hooks/useTitle';
 
 export function EventEdit() {
   const { id = '' } = useParams();
@@ -12,6 +13,7 @@ export function EventEdit() {
   const { user } = useAuth();
   const { data: event, isPending, isFetchedAfterMount, error } = useEvent(id, { fresh: true });
   const update = useUpdateEvent(id);
+  useTitle('Edit event');
   const location = useLocation();
   // Uploads that failed right after the event was created arrive in the navigation state.
   const [photoErrors, setPhotoErrors] = useState<string[]>(

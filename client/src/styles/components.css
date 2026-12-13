@@ -215,12 +215,31 @@
 }
 .chip[aria-pressed='true'] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
 .filters-panel { display: grid; gap: var(--space-3); }
-.filters-toggle { display: none; }
+.filters-toggle,
+.filters-done,
+.filters-backdrop { display: none; }
+/* Phones: the filters live in a drawer that slides up from the bottom. */
 @media (max-width: 639px) {
   .filters-toggle { display: inline-flex; width: 100%; }
   .filters-panel { display: none; }
-  .filters-panel.is-open { display: grid; }
+  .filters-panel.is-open {
+    display: grid;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 1600;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: var(--space-4);
+    background: var(--surface);
+    border-top: 2px solid var(--color-primary);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: var(--shadow-lg);
+    animation: drawer-up 0.2s ease-out;
+  }
+  .filters-done { display: inline-flex; }
+  .filters-backdrop { display: block; position: fixed; inset: 0; z-index: 1500; background: rgb(77 12 24 / 45%); }
 }
+@keyframes drawer-up { from { transform: translateY(100%); } }
 .field input[type='range'] { min-height: var(--tap-target); padding: 0; accent-color: var(--color-primary); }
 
 /* Event page */
@@ -357,3 +376,8 @@
 .seat-bar::-moz-progress-bar { background: var(--candy-bubblegum); }
 .share { display: grid; gap: var(--space-1); text-align: center; font-size: var(--text-sm); }
 .map.map-small { height: 250px; }
+
+/* Footer, with a checkerboard edge to match the striped header. */
+.footer { margin-top: auto; padding: 0 var(--space-4) var(--space-4); background: var(--candy-strawberry); text-align: center; font-size: var(--text-sm); }
+.footer::before { content: ''; display: block; height: 16px; margin: 0 calc(-1 * var(--space-4)) var(--space-3); background: conic-gradient(var(--color-primary) 25%, var(--candy-bubblegum) 0 50%, var(--color-primary) 0 75%, var(--candy-bubblegum) 0) 0 0 / 16px 16px; }
+.footer p { margin: 0; }

@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 import { EventForm } from '../../components/EventForm';
 import { useCreateEvent } from '../../hooks/queries';
+import { useTitle } from '../../hooks/useTitle';
 
 export function EventCreate() {
+  useTitle('New event');
   const navigate = useNavigate();
   const create = useCreateEvent();
 

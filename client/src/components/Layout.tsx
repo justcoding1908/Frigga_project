@@ -60,6 +60,11 @@ export function Layout() {
       <main>
         <Outlet />
       </main>
+      <footer className="footer">
+        <p>
+          <strong>NearBuzz</strong> · events near you · <Link to="/events">Browse events</Link>
+        </p>
+      </footer>
     </>
   );
 }

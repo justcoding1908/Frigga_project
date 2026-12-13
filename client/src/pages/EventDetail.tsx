@@ -10,10 +10,12 @@ import { EmptyState, ErrorState, SkeletonDetail } from '../components/States';
 import { useEvent } from '../hooks/queries';
 import { formatDateRange } from '../lib/dates';
 import { formatPrice } from '../lib/money';
+import { useTitle } from '../hooks/useTitle';
 
 export function EventDetail() {
   const { id } = useParams();
   const { data: event, isPending, error, refetch } = useEvent(id);
+  useTitle(event?.title ?? 'Event');
 
   // A deleted event, or a mistyped link: retrying won't help.
   const status = error instanceof AxiosError ? error.response?.status : undefined;

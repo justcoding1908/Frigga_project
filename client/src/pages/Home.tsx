@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
 import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
 import { useSearchEvents } from '../hooks/queries';
 import { dateToIso } from '../lib/dates';
+import { useTitle } from '../hooks/useTitle';
 
 function num(value: string | null, fallback: number): number {
   if (value === null || value.trim() === '') return fallback;
@@ -15,6 +16,7 @@ function num(value: string | null, fallback: number): number {
 }
 
 export function Home() {
+  useTitle('Events near you');
   // The URL is the source of truth, so a search can be shared and survives a reload.
   const [params, setParams] = useSearchParams();
   const [locating, setLocating] = useState(false);

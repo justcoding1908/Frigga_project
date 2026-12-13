@@ -4,8 +4,10 @@ import { errorMessage } from '../api/client';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { safeNext } from '../lib/nextPath';
+import { useTitle } from '../hooks/useTitle';
 
 export function Register() {
+  useTitle('Sign up');
   const { register } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();

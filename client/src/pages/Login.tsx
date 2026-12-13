@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { safeNext } from '../lib/nextPath';
+import { useTitle } from '../hooks/useTitle';
 
 export function Login() {
+  useTitle('Log in');
   const { login } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();

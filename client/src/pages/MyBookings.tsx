@@ -6,6 +6,7 @@ import { useCancelBooking, useMyBookings, useRefunds } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
 import { formatPrice } from '../lib/money';
 import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
+import { useTitle } from '../hooks/useTitle';
 
 const startTime = (b: MyBooking) => new Date(b.event.startsAt).getTime();
 
@@ -89,6 +90,7 @@ function Refunds() {
 }
 
 export function MyBookings() {
+  useTitle('My bookings');
   const { data, isPending, error, refetch } = useMyBookings();
 
   return (

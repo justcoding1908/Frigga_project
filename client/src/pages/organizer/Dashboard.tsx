@@ -6,6 +6,7 @@ import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useDeleteEvent, useMyEvents } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
+import { useTitle } from '../../hooks/useTitle';
 
 const startTime = (e: EventItem) => new Date(e.startsAt).getTime();
 
@@ -72,6 +73,7 @@ function Section({ title, events, started }: { title: string; events: EventItem[
 }
 
 export function Dashboard() {
+  useTitle('My events');
   const { data, isPending, error, refetch } = useMyEvents();
   const { upcoming, past } = splitEvents(data ?? []);
 

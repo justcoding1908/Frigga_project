@@ -3,11 +3,13 @@ import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useAttendees, useEvent } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
+import { useTitle } from '../../hooks/useTitle';
 
 /** The server only returns this list to the event's own organizer (403 otherwise). */
 export function Attendees() {
   const { id } = useParams();
   const event = useEvent(id);
+  useTitle(event.data ? `Attendees: ${event.data.title}` : 'Attendees');
   const { data, isPending, error, refetch } = useAttendees(id);
 
   return (

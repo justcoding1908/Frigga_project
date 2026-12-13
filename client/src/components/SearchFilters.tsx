@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATEGORIES } from '../api/types';
 import { QUICK_DATES, quickDateRange, todayInput } from '../lib/dates';
 
@@ -20,6 +20,13 @@ interface Props {
 export function SearchFilters({ values, onChange, onUseLocation, locating, locationError }: Props) {
   // Only used on phones, where the panel collapses behind a toggle.
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
 
   return (
     <section className="filters card" aria-label="Search filters">
@@ -46,6 +53,8 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
       >
         Filters
       </button>
+      {/* Phones: tapping outside the drawer closes it. */}
+      {open && <div className="filters-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />}
       <div id="filters-panel" className={`filters-panel${open ? ' is-open' : ''}`}>
         <div className="field">
           <label htmlFor="radius">Radius: {values.radiusKm} km</label>
@@ -106,6 +115,9 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
             {locationError}
           </p>
         )}
+        <button type="button" className="btn btn-primary filters-done" onClick={() => setOpen(false)}>
+          Show results
+        </button>
       </div>
     </section>
   );
