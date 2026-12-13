@@ -46,6 +46,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  if (process.env.NODE_ENV !== 'test') console.error(err);
+  // The request log line picks this up, so the stack sits beside the request id.
+  res.err = err instanceof Error ? err : new Error(String(err));
   res.status(500).json({ error: 'Internal server error' });
 };

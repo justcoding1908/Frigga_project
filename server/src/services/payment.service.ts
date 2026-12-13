@@ -6,6 +6,7 @@ import { badRequest, conflict, HttpError, notFound } from '../utils/HttpError';
 import { isDuplicateKey } from '../utils/mongo';
 import { razorpay, type RazorpayPayment } from './razorpay';
 import { claimSeat, releaseSeat } from './seats';
+import { logger } from '../utils/logger';
 import { paySimulatedOrder } from './simulatedGateway';
 
 const REFUND_LOCK_MS = 2 * 60_000;
@@ -41,7 +42,7 @@ export async function processRefund(bookingId: unknown): Promise<void> {
     if (owed > 0) await razorpay.refund(payment.id, owed);
     await Booking.updateOne({ _id: booking._id }, { $set: { refundStatus: 'refunded' } });
   } catch (err) {
-    console.error(`Refund for booking ${String(booking._id)} will be retried:`, (err as Error).message);
+    logger.error({ err }, `Refund for booking ${String(booking._id)} will be retried`);
   }
 }
 
@@ -159,7 +160,7 @@ export async function releaseExpiredHolds(filter: FilterQuery<BookingAttrs> = {}
     try {
       await releaseHold(booking);
     } catch (err) {
-      console.error(`Hold ${String(booking._id)} will be checked again:`, (err as Error).message);
+      logger.error({ err }, `Hold ${String(booking._id)} will be checked again`);
     }
   }
 }
@@ -186,7 +187,7 @@ async function recheckReleasedHolds() {
         await Booking.updateOne({ _id: booking._id }, { $set: { lateCheckDone: true } });
       }
     } catch (err) {
-      console.error(`Late payment check for ${String(booking._id)} failed:`, (err as Error).message);
+      logger.error({ err }, `Late payment check for ${String(booking._id)} failed`);
     }
   }
 }

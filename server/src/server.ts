@@ -4,13 +4,14 @@ import { connectDb, disconnectDb } from './db/connect';
 import { ensureEventIndexes } from './db/indexes';
 import { closeLiveStreams } from './services/liveSeats';
 import { sweepPayments } from './services/payment.service';
+import { logger } from './utils/logger';
 
 async function main() {
   await connectDb(env.MONGO_URI);
   await ensureEventIndexes();
   const app = createApp();
   const server = app.listen(env.PORT, () => {
-    console.log(`NearBuzz API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    logger.info(`NearBuzz API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });
 
   // Expired payment holds, late payments and unfinished refunds. Never two sweeps at once.
@@ -19,7 +20,7 @@ async function main() {
     if (sweeping) return;
     sweeping = true;
     sweepPayments()
-      .catch((err) => console.error('Payment sweep failed:', err))
+      .catch((err) => logger.error({ err }, 'Payment sweep failed'))
       .finally(() => (sweeping = false));
   }, 60_000);
 
@@ -35,6 +36,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Failed to start server:', err);
+  logger.fatal({ err }, 'Failed to start server');
   process.exit(1);
 });

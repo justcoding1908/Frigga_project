@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { env, isSimulatedPayments } from '../config/env';
 import { HttpError } from '../utils/HttpError';
 import { simulatedGateway } from './simulatedGateway';
+import { logger } from '../utils/logger';
 
 const API = 'https://api.razorpay.com/v1';
 const TIMEOUT_MS = 15_000;
@@ -32,7 +33,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   if (!res.ok) {
     const detail = (await res.json().catch(() => null)) as { error?: { description?: string } } | null;
     // The provider's message is for our logs only: it can describe the account.
-    console.error(`Razorpay ${method} ${path} failed: ${res.status} ${detail?.error?.description ?? ''}`);
+    logger.error(`Razorpay ${method} ${path} failed: ${res.status} ${detail?.error?.description ?? ''}`);
     throw new HttpError(502, 'The payment provider refused the request');
   }
   return (await res.json()) as T;
