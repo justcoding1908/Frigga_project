@@ -408,3 +408,19 @@
 .chart table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .chart th, .chart td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }
 .chart th:last-child, .chart td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* QR tickets and check-in */
+.ticket { display: grid; gap: var(--space-2); justify-items: stretch; width: 100%; }
+.ticket-face { display: grid; gap: var(--space-2); justify-items: center; text-align: center; }
+.ticket-face p { margin: 0; }
+/* Always dark on white, whatever the theme: that is what cameras read best. */
+.ticket-qr { width: 100%; max-width: 220px; aspect-ratio: 1; background: #fff; border: 1.5px solid var(--color-primary); border-radius: var(--radius-sm); }
+.ticket-code { font-size: 0.75rem; overflow-wrap: anywhere; }
+.ticket-used { font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-success); }
+.check-in { display: grid; gap: var(--space-3); max-width: 480px; }
+.check-in h1, .check-in p { margin: 0; }
+.arrivals { display: grid; gap: var(--space-2); text-align: center; }
+.arrivals strong { font-family: var(--font-display); font-size: 3rem; color: var(--color-primary); }
+.scanner { display: grid; gap: var(--space-2); }
+.scanner-view { width: 100%; border-radius: var(--radius-md); background: #000; }
+.alert-success { background: var(--color-success-soft); color: var(--color-success); font-weight: 600; }

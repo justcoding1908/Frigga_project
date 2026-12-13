@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { MyBooking } from '../api/types';
 import { ConfirmButton } from '../components/ConfirmButton';
+import { Ticket } from '../components/Ticket';
 import { useCancelBooking, useMyBookings, useRefunds } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
 import { formatPrice } from '../lib/money';
@@ -31,6 +32,8 @@ function BookingCard({ booking }: { booking: MyBooking }) {
       <span className="meta">{formatDateTime(event.startsAt)}</span>
       {!!booking.amountPaid && <span className="meta">Paid {formatPrice(booking.amountPaid)}</span>}
       <div className="booking-area">
+        {/* Still offered once the event has started: that is when it's needed at the door. */}
+        {new Date(event.endsAt) > new Date() && <Ticket eventId={event.id} />}
         {started ? (
           // The server doesn't allow cancelling once an event has started.
           <span className="muted">This event has started</span>

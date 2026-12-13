@@ -106,6 +106,7 @@ export interface Refund {
 }
 
 export interface Booking {
+  checkedInAt?: string | null;
   amountPaid?: number;
   id: string;
   event: string | EventItem;

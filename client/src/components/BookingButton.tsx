@@ -12,6 +12,7 @@ import {
 } from '../hooks/queries';
 import { formatPrice } from '../lib/money';
 import { ConfirmButton } from './ConfirmButton';
+import { Ticket } from './Ticket';
 
 export function organizerId(event: EventItem): string | undefined {
   const o = event.organizer;
@@ -180,6 +181,7 @@ export function BookingButton({ event }: { event: EventItem }) {
 
   return (
     <div className="booking-area">
+      {booking && <Ticket key={event.id} eventId={event.id} />}
       {button}
       {error && (
         <p className="field-error" role="alert">

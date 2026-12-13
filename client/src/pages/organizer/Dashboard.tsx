@@ -66,6 +66,11 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/attendees`}>
           Attendees
         </Link>
+        {new Date(event.endsAt) > new Date() && (
+          <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/checkin`}>
+            Check in
+          </Link>
+        )}
         {!started && (
           <ConfirmButton
             label="Delete"

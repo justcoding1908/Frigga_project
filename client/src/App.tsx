@@ -6,6 +6,7 @@ import { Login } from './pages/Login';
 import { MyBookings } from './pages/MyBookings';
 import { NotFound } from './pages/NotFound';
 import { Attendees } from './pages/organizer/Attendees';
+import { CheckIn } from './pages/organizer/CheckIn';
 import { Dashboard } from './pages/organizer/Dashboard';
 import { EventCreate } from './pages/organizer/EventCreate';
 import { EventEdit } from './pages/organizer/EventEdit';
@@ -34,6 +35,7 @@ export function App() {
             <Route path="/organizer/events/new" element={<EventCreate />} />
             <Route path="/organizer/events/:id/edit" element={<EventEdit />} />
             <Route path="/organizer/events/:id/attendees" element={<Attendees />} />
+            <Route path="/organizer/events/:id/checkin" element={<CheckIn />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFound />} />

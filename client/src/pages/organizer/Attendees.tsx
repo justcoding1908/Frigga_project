@@ -56,6 +56,7 @@ export function Attendees() {
               <th scope="col">Email</th>
               <th scope="col">Paid</th>
               <th scope="col">Booked at</th>
+              <th scope="col">Arrived</th>
             </tr>
           </thead>
           <tbody>
@@ -68,6 +69,7 @@ export function Attendees() {
                 </td>
                 <td data-label="Paid">{formatPrice(b.amountPaid)}</td>
                 <td data-label="Booked at">{formatDateTime(b.createdAt)}</td>
+                <td data-label="Arrived">{b.checkedInAt ? formatDateTime(b.checkedInAt) : '—'}</td>
               </tr>
             ))}
           </tbody>
