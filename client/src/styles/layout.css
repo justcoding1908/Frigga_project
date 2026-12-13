@@ -36,3 +36,8 @@
   .filters-panel { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
   .filters-dates { grid-column: 1 / -1; }
 }
+
+@media (min-width: 900px) {
+  .event-layout { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'gallery gallery' 'head panel' 'body panel'; column-gap: var(--space-5); }
+  .booking-panel { position: sticky; top: calc(var(--nav-height) + var(--space-4)); }
+}

@@ -44,10 +44,16 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   if (isOwner) {
+    // A started event can only be looked at, as on the dashboard.
     return (
-      <Link className="btn btn-secondary" to={`/organizer/events/${event.id}/edit`}>
-        Manage event
-      </Link>
+      <div className="card-actions">
+        <Link className="btn btn-primary" to={`/organizer/events/${event.id}/edit`}>
+          {new Date(event.startsAt) <= new Date() ? 'View' : 'Edit'}
+        </Link>
+        <Link className="btn btn-secondary" to={`/organizer/events/${event.id}/attendees`}>
+          Attendees
+        </Link>
+      </div>
     );
   }
 

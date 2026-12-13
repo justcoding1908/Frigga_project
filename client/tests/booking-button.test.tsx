@@ -51,10 +51,11 @@ describe('BookingButton', () => {
     expect(screen.getByRole('link', { name: 'Log in to book' })).toHaveAttribute('href', '/login?next=%2Fevents%2Fe1');
   });
 
-  it('organizer of the event sees "Manage event"', () => {
+  it('organizer of the event sees Edit and Attendees', () => {
     vi.spyOn(bookingsApi, 'listMyBookings').mockResolvedValue([]);
     renderWithProviders(<BookingButton event={makeEvent()} />, { user: makeUser({ id: 'org1', role: 'organizer' }) });
-    expect(screen.getByRole('link', { name: 'Manage event' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/organizer/events/e1/edit');
+    expect(screen.getByRole('link', { name: 'Attendees' })).toHaveAttribute('href', '/organizer/events/e1/attendees');
   });
 
   it('shows "Book a Seat" when there is room and no booking', async () => {
