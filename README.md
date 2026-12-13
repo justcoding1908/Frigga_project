@@ -237,14 +237,4 @@ Some bugs found and fixed:
 | The map picker showed a broken pin image | Fixed the Leaflet icon path |
 | The QR scanner sent the same code repeatedly | Wait until the code leaves the camera's view |
 
-## Known limitations
 
-- **One server only.** The cache, rate limits and live updates are held in memory.
-- **Photos are in the database**, as explained above.
-- **No waitlist, notifications, email verification or password reset.**
-- **Payments are test or simulated only**, with no webhooks: status is checked every minute.
-- **Anyone can register as an organizer**; there is no approval or moderation.
-- **Logging out clears the cookie** but does not revoke a copied token, which lasts up to 7 days.
-- **The camera scanner needs HTTPS** or `localhost`.
-- **Dependency warnings:** `npm audit` reports advisories in `mongoose`/`mongodb`, `react-router` and `zod`. The fixes are version upgrades that need testing and have not been applied yet.
-- **The live demo is shared:** visitors can edit or delete sample events, and they expire a few weeks after seeding.
