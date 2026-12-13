@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import type { EventItem } from '../../api/types';
+import { Analytics } from '../../components/Analytics';
 import { ConfirmButton } from '../../components/ConfirmButton';
 import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useDeleteEvent, useMyEvents } from '../../hooks/queries';
@@ -121,7 +122,12 @@ export function Dashboard() {
           </Link>
         </EmptyState>
       )}
-      {data && data.length > 0 && <Summary events={data} />}
+      {data && data.length > 0 && (
+        <>
+          <Summary events={data} />
+          <Analytics events={data} />
+        </>
+      )}
       <Section title="Upcoming" events={upcoming} started={false} />
       <Section title="Past" events={past} started />
     </div>
