@@ -146,7 +146,7 @@ Live demo: https://nearbuzz-findevents.vercel.app
 |---|---|
 | ![Landing page](docs/screenshots/landing.png) | ![Event cards beside a map](docs/screenshots/search.png) |
 | **Event page** | **Organizer dashboard** |
-| ![Event page with photos and booking panel](docs/screenshots/event.png) | ![Booking totals and charts](docs/screenshots/dashboard.png) |
+| ![Event page with photos and booking panel](docs/screenshots/Screenshot 2026-12-13 180117.png) | ![Booking totals and charts](docs/screenshots/dashboard.png) |
 
 ## AI development experience
 
