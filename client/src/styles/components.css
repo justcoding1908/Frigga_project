@@ -424,3 +424,7 @@
 .scanner { display: grid; gap: var(--space-2); }
 .scanner-view { width: 100%; border-radius: var(--radius-md); background: #000; }
 .alert-success { background: var(--color-success-soft); color: var(--color-success); font-weight: 600; }
+
+/* A seat count that has just changed. */
+.seats-changed { display: inline-block; border-radius: var(--radius-pill); animation: seat-flash 1.2s ease-out; }
+@keyframes seat-flash { 0% { background: var(--candy-bubblegum); box-shadow: 0 0 0 4px var(--candy-bubblegum); transform: scale(1.12); } }

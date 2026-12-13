@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { photoUrl } from '../api/events';
 import type { EventItem } from '../api/types';
@@ -6,9 +7,16 @@ import { formatPrice } from '../lib/money';
 import { CategoryIcon } from './CategoryIcon';
 
 export function SeatsLabel({ seatsLeft }: { seatsLeft: number }) {
-  if (seatsLeft <= 0) return <span className="seats seats-none">No seats left</span>;
+  // Flashes when the number changes under the reader's eyes, not when it first appears.
+  const [first] = useState(seatsLeft);
+  const [changed, setChanged] = useState(false);
+  if (!changed && seatsLeft !== first) setChanged(true);
+  const flash = changed ? ' seats-changed' : '';
+
+  // The key restarts the animation on every change.
+  if (seatsLeft <= 0) return <span key={seatsLeft} className={`seats seats-none${flash}`}>No seats left</span>;
   return (
-    <span className={`seats${seatsLeft <= 5 ? ' seats-low' : ''}`}>
+    <span key={seatsLeft} className={`seats${seatsLeft <= 5 ? ' seats-low' : ''}${flash}`}>
       {seatsLeft} {seatsLeft === 1 ? 'seat' : 'seats'} left
     </span>
   );

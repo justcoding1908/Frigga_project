@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useLiveSeats } from '../hooks/useLiveSeats';
 
 export function Layout() {
   const { user, loading, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  useLiveSeats();
   const location = useLocation();
   const [lastPath, setLastPath] = useState(location.pathname);
 

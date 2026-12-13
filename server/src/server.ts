@@ -1,6 +1,7 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDb, disconnectDb } from './db/connect';
+import { closeLiveStreams } from './services/liveSeats';
 import { sweepPayments } from './services/payment.service';
 
 async function main() {
@@ -22,6 +23,7 @@ async function main() {
 
   const shutdown = () => {
     clearInterval(sweeper);
+    closeLiveStreams();
     server.close(() => {
       void disconnectDb().finally(() => process.exit(0));
     });

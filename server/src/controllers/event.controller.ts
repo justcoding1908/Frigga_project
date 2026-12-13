@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { FilterQuery } from 'mongoose';
+import { publishSeats } from '../services/liveSeats';
 import { closeBookingsForDeletedEvent } from '../services/payment.service';
 import { Event, type EventAttrs } from '../models/Event';
 import { EventPhoto } from '../models/EventPhoto';
@@ -100,6 +101,7 @@ export async function updateEvent(req: Request, res: Response) {
     if (!current) throw notFound('Event not found');
     throw conflict(`Capacity cannot be lower than seats already booked (${current.seatsBooked})`);
   }
+  if (fields.capacity !== undefined) publishSeats(updated);
   res.json({ event: updated });
 }
 
