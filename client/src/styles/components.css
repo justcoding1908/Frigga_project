@@ -170,7 +170,24 @@
 .empty { text-align: center; padding: var(--space-6) var(--space-4); color: var(--text-muted); }
 
 /* Search filters */
-.filters { display: grid; gap: var(--space-3); }
+.filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* One line that scrolls sideways; the padding keeps focus outlines from being clipped. */
+.chip-row-scroll { flex-wrap: nowrap; overflow-x: auto; padding: var(--space-1); }
+.chip {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
 .filters-panel { display: grid; gap: var(--space-3); }
 .filters-toggle { display: none; }
 @media (max-width: 639px) {

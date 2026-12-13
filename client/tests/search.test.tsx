@@ -1,3 +1,4 @@
+import { quickDateRange } from '../src/lib/dates';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -73,7 +74,7 @@ describe('Search page', () => {
     renderHome();
     await screen.findByText('Event 1');
 
-    await user.selectOptions(screen.getByLabelText('Category'), 'food');
+    await user.click(screen.getByRole('button', { name: 'Food' }));
     fireEvent.change(screen.getByLabelText(/Radius/), { target: { value: '40' } });
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2030-02-01' } });
 
@@ -90,12 +91,43 @@ describe('Search page', () => {
     });
   });
 
+  it('date chips fill in both dates, and a second tap clears them', async () => {
+    search.mockResolvedValue(page([makeEvent(1)]));
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByText('Event 1');
+    const url = () => new URLSearchParams(screen.getByTestId('search').textContent ?? '');
+    const chip = screen.getByRole('button', { name: 'Next 7 days' });
+
+    await user.click(chip);
+    const range = quickDateRange('week');
+    await waitFor(() => expect(url().get('from')).toBe(range.from));
+    expect(url().get('to')).toBe(range.to);
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText('To')).toHaveValue(range.to);
+    await waitFor(() => expect(search.mock.calls.at(-1)![0].to).toBeTruthy());
+
+    await user.click(chip);
+    await waitFor(() => expect(url().has('from')).toBe(false));
+    expect(url().has('to')).toBe(false);
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('the All chip clears the category', async () => {
+    search.mockResolvedValue(page([makeEvent(1)]));
+    const user = userEvent.setup();
+    renderHome('/?category=arts');
+    await screen.findByText('Event 1');
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    await waitFor(() => expect(screen.getByTestId('search').textContent).not.toContain('category'));
+  });
+
   it('reads filters from the URL', async () => {
     search.mockResolvedValue(page([makeEvent(1)]));
     renderHome('/?lat=19.1&lng=72.9&radiusKm=30&category=arts');
     await screen.findByText('Event 1');
     expect(search.mock.calls[0]![0]).toMatchObject({ lat: 19.1, lng: 72.9, radiusKm: 30, category: 'arts' });
-    expect(screen.getByLabelText('Category')).toHaveValue('arts');
+    expect(screen.getByRole('button', { name: 'Arts' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('"Use my location" sets lat/lng', async () => {

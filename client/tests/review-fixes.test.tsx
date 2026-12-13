@@ -94,7 +94,7 @@ describe('search', () => {
     const user = userEvent.setup();
     renderHome();
     await user.click(screen.getByRole('button', { name: 'Use my location' }));
-    await user.selectOptions(screen.getByLabelText('Category'), 'food');
+    await user.click(screen.getByRole('button', { name: 'Food' }));
 
     resolve({ coords: { latitude: 10, longitude: 20 } } as GeolocationPosition);
 

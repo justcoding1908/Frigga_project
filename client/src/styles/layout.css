@@ -34,4 +34,5 @@
   .search-map { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--nav-height) + var(--space-4)); }
   .search-map .map { height: calc(100vh - var(--nav-height) - 2 * var(--space-4)); min-height: 420px; }
   .filters-panel { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+  .filters-dates { grid-column: 1 / -1; }
 }

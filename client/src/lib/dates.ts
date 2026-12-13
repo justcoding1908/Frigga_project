@@ -47,3 +47,20 @@ export function formatDateRange(startIso: string, endIso: string, now = new Date
   const sameDay = start.toDateString() === end.toDateString();
   return `${formatDateTime(startIso, now)} – ${sameDay ? clock(end) : formatDateTime(endIso, now)}`;
 }
+
+export const QUICK_DATES = [
+  { key: 'today', label: 'Today' },
+  { key: 'weekend', label: 'This weekend' },
+  { key: 'week', label: 'Next 7 days' },
+] as const;
+export type QuickDate = (typeof QUICK_DATES)[number]['key'];
+
+/** The From and To dates behind each date quick-chip. On a Sunday "this weekend" is what's left of it. */
+export function quickDateRange(key: QuickDate, now = new Date()): { from: string; to: string } {
+  const day = (offset: number) => todayInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+  if (key === 'today') return { from: day(0), to: day(0) };
+  if (key === 'week') return { from: day(0), to: day(6) };
+  const weekday = now.getDay(); // 0 = Sunday
+  if (weekday === 0) return { from: day(0), to: day(0) };
+  return { from: day(6 - weekday), to: day(7 - weekday) };
+}
