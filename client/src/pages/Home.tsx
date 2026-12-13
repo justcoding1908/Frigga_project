@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { cardId, EventList } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
 import { SearchFilters, type FilterValues } from '../components/SearchFilters';
+import { SurpriseMe } from '../components/SurpriseMe';
 import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
 import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
 import { useSearchEvents } from '../hooks/queries';
@@ -111,7 +112,10 @@ export function Home() {
 
   return (
     <div className="page">
-      <h1>Events near you</h1>
+      <div className="page-header">
+        <h1>Events near you</h1>
+        <SurpriseMe search={{ lat, lng, radiusKm, ...(category ? { category } : {}) }} />
+      </div>
       <div className="page-grid">
         <SearchFilters
           values={{ radiusKm, category, from, to }}

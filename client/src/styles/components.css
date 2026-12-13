@@ -428,3 +428,13 @@
 /* A seat count that has just changed. */
 .seats-changed { display: inline-block; border-radius: var(--radius-pill); animation: seat-flash 1.2s ease-out; }
 @keyframes seat-flash { 0% { background: var(--candy-bubblegum); box-shadow: 0 0 0 4px var(--candy-bubblegum); transform: scale(1.12); } }
+
+/* "Surprise me" window. Above the nav and map, below the confetti. */
+.surprise-overlay { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: var(--space-4); background: rgb(77 12 24 / 65%); }
+.surprise { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 100%; max-width: 380px; max-height: 90vh; overflow-y: auto; text-align: center; box-shadow: var(--shadow-lg); }
+.surprise h2, .surprise p { margin: 0; }
+.surprise .surprise-card { grid-template-columns: minmax(0, 1fr); text-align: left; }
+.surprise-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
+.surprise-reel { display: grid; place-items: center; min-height: 140px; padding: var(--space-4); overflow: hidden; border-block: 3px solid var(--color-primary); background: var(--candy-strawberry); font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; color: var(--color-primary); }
+.surprise-reel span { animation: reel-in 0.12s ease-out; }
+@keyframes reel-in { from { transform: translateY(-60%); opacity: 0; } }
