@@ -39,7 +39,7 @@ The sample events are dated from the day you seed, so after a few weeks they wil
 
 ## 4. Web app (Vercel)
 
-1. In `vercel.json`, replace `your-render-service.invalid` with your Render host name, then commit and push.
+1. In `vercel.json`, check that the `/api` rewrite has your Render host name, then commit and push.
 2. **Add New > Project**, then choose this repository. Leave the root directory as the repository root.
 3. Add these environment variables:
 
