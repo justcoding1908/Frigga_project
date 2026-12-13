@@ -8,6 +8,7 @@ import { EventPhoto, MAX_PHOTOS_PER_EVENT } from '../models/EventPhoto';
 import { Message } from '../models/Message';
 import { SimulatedPayment } from '../models/SimulatedPayment';
 import { User } from '../models/User';
+import { CITY_LISTINGS, CITY_VENUES } from './seedCities';
 
 /** Sample town the demo events are in. To seed somewhere else, change this and SEED_VENUES together. */
 export const SEED_CENTER = { name: 'Jabalpur, Madhya Pradesh', lat: 23.1815, lng: 79.9864 };
@@ -225,29 +226,35 @@ export function seedPhotoFiles(category: Category, i: number): string[] {
   );
 }
 
-/** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
 /** True when there are no accounts and no events, so seeding would destroy nothing. */
 export async function isEmptyDatabase() {
   return !(await User.exists({})) && !(await Event.exists({}));
 }
 
-export async function seedDatabase(now = new Date()) {
-  await Promise.all([
-    Booking.deleteMany({}),
-    EventPhoto.deleteMany({}),
-    Message.deleteMany({}),
-    SimulatedPayment.deleteMany({}),
-    Event.deleteMany({}),
-    User.deleteMany({}),
-  ]);
-  await Promise.all([User.init(), Event.init(), Booking.init()]);
+/** The extra cities' events. Deterministic, like the rest. */
+export function buildCityEvents(now = new Date()): SeedEvent[] {
+  const random = rng(20261213);
+  return CITY_LISTINGS.map(({ venue, startHour, hours, ...listing }, i) => {
+    const startsAt = new Date(now);
+    // Each city's ten events fall on every other day, over three weeks.
+    startsAt.setDate(startsAt.getDate() + 1 + (i % 10) * 2);
+    startsAt.setHours(startHour, 0, 0, 0);
+    const capacity = 20 + Math.floor(random() * 81);
+    const booked = Math.floor(random() * (Math.min(MAX_SEED_BOOKINGS, capacity * 0.6) + 1));
+    return {
+      ...listing,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + hours * 3600_000),
+      ...CITY_VENUES[venue],
+      capacity,
+      attendees: SEED_ATTENDEES.slice(0, booked).map((a) => a.email),
+      organizerIndex: (i % 2) as 0 | 1,
+    };
+  });
+}
 
-  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
-  const users = await User.insertMany([...SEED_ACCOUNTS, ...SEED_ATTENDEES].map((a) => ({ ...a, passwordHash })));
-  const organizers = users.filter((u) => u.role === 'organizer');
-  const userIds = new Map(users.map((u) => [u.email, u._id]));
-
-  const seeds = buildSeedEvents(now);
+/** Inserts events with their photos and a real booking for every taken seat. */
+async function insertEvents(seeds: SeedEvent[], organizerIds: Types.ObjectId[], userIds: Map<string, Types.ObjectId>) {
   // Ids are chosen up front so events and their photos can point at each other.
   const eventIds = seeds.map(() => new Types.ObjectId());
   const photos = (
@@ -273,7 +280,7 @@ export async function seedDatabase(now = new Date()) {
       photoIds: photos.filter((p) => p.event.equals(eventIds[i]!)).map((p) => p._id),
       seatsBooked: attendees.length,
       location: { type: 'Point', coordinates: [lng, lat] },
-      organizer: organizers[organizerIndex]!._id,
+      organizer: organizerIds[organizerIndex]!,
     })),
   );
 
@@ -288,6 +295,44 @@ export async function seedDatabase(now = new Date()) {
       })),
     ),
   );
+  return { events, bookings };
+}
 
+/**
+ * Adds the extra cities' events to a database that already has the demo accounts, removing
+ * nothing. An event that is still upcoming isn't added twice, so this is safe to run again.
+ */
+export async function addCityEvents(now = new Date()) {
+  const users = await User.find({ email: { $in: [...SEED_ACCOUNTS, ...SEED_ATTENDEES].map((a) => a.email) } });
+  const userIds = new Map(users.map((u) => [u.email, u._id]));
+  const organizerIds = SEED_ACCOUNTS.filter((a) => a.role === 'organizer').map((a) => userIds.get(a.email)!);
+  if (users.length < SEED_ACCOUNTS.length + SEED_ATTENDEES.length) {
+    throw new Error('The demo accounts are missing. Seed the database first with: npm run seed -- --if-empty');
+  }
+
+  const upcoming = await Event.find({ startsAt: { $gt: now } }).select('title address');
+  const have = new Set(upcoming.map((e) => `${e.title}|${e.address}`));
+  const missing = buildCityEvents(now).filter((e) => !have.has(`${e.title}|${e.address}`));
+  return insertEvents(missing, organizerIds, userIds);
+}
+
+/** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
+export async function seedDatabase(now = new Date()) {
+  await Promise.all([
+    Booking.deleteMany({}),
+    EventPhoto.deleteMany({}),
+    Message.deleteMany({}),
+    SimulatedPayment.deleteMany({}),
+    Event.deleteMany({}),
+    User.deleteMany({}),
+  ]);
+  await Promise.all([User.init(), Event.init(), Booking.init()]);
+
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const users = await User.insertMany([...SEED_ACCOUNTS, ...SEED_ATTENDEES].map((a) => ({ ...a, passwordHash })));
+  const organizerIds = users.filter((u) => u.role === 'organizer').map((u) => u._id);
+  const userIds = new Map(users.map((u) => [u.email, u._id]));
+
+  const { events, bookings } = await insertEvents([...buildSeedEvents(now), ...buildCityEvents(now)], organizerIds, userIds);
   return { users, events, bookings };
 }

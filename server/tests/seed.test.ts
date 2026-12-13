@@ -2,7 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { Booking } from '../src/models/Booking';
-import { CATEGORIES } from '../src/models/Event';
+import { CATEGORIES, Event } from '../src/models/Event';
 import {
   MAX_SEED_BOOKINGS,
   SEED_ACCOUNTS,
@@ -11,9 +11,11 @@ import {
   SEED_PASSWORD,
   SEED_RADIUS_KM,
   SEED_VENUES,
+  addCityEvents,
   buildSeedEvents,
   seedDatabase,
 } from '../src/scripts/seedData';
+import { CITY_VENUES, SEED_CITIES } from '../src/scripts/seedCities';
 import { haversineKm } from '../src/utils/geo';
 import { detectImageType } from '../src/utils/imageType';
 
@@ -101,11 +103,38 @@ describe('seed data', () => {
     expect(buildSeedEvents(now)).toEqual(events);
   });
 
+  it.each(SEED_CITIES)('has upcoming events around $name in every category', async (city) => {
+    await seedDatabase();
+    const res = await request(app).get('/api/events').query({ lat: city.lat, lng: city.lng, radiusKm: 15, limit: 50 });
+    expect(res.body.events).toHaveLength(10);
+    expect(new Set(res.body.events.map((e: { category: string }) => e.category)).size).toBe(CATEGORIES.length);
+  });
+
+  it('adds the city events to existing data without removing or repeating anything', async () => {
+    await seedDatabase();
+    const own = await Event.findOne({ address: SEED_VENUES.bhawartal.address });
+    await Event.deleteMany({ address: { $in: Object.values(CITY_VENUES).map((v) => v.address) } });
+    await Event.updateOne({ _id: own!._id }, { title: 'Morning Run' });
+
+    const first = await addCityEvents();
+    expect(first.events).toHaveLength(20);
+    for (const event of first.events) {
+      expect(await Booking.countDocuments({ event: event._id })).toBe(event.seatsBooked);
+    }
+    expect((await addCityEvents()).events).toHaveLength(0);
+    expect(await Event.countDocuments()).toBe(45);
+    expect((await Event.findById(own!._id))!.title).toBe('Morning Run');
+  });
+
+  it('will not add city events without the demo accounts', async () => {
+    await expect(addCityEvents()).rejects.toThrow(/demo accounts are missing/);
+  });
+
   it('seeds a database that the API can search and log in to', async () => {
     const { users, events: stored } = await seedDatabase();
     expect(users).toHaveLength(3 + SEED_ATTENDEES.length);
     expect(users.filter((u) => u.role === 'organizer')).toHaveLength(2);
-    expect(stored).toHaveLength(25);
+    expect(stored).toHaveLength(45);
 
     const res = await request(app)
       .get('/api/events')

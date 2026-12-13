@@ -5,7 +5,8 @@ import { EventMap } from '../components/EventMap';
 import { SearchFilters, type FilterValues } from '../components/SearchFilters';
 import { SurpriseMe } from '../components/SurpriseMe';
 import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
-import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
+import { CITIES, DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
+import { haversineKm } from '../lib/distance';
 import { useSearchEvents } from '../hooks/queries';
 import { dateToIso } from '../lib/dates';
 import { useTitle } from '../hooks/useTitle';
@@ -73,6 +74,12 @@ export function Home() {
     setParams(next, { replace: true });
   }
 
+  const city = CITIES.find((c) => haversineKm(c, { lat, lng }) < 1);
+
+  function showCity(to: (typeof CITIES)[number]) {
+    update({ lat: String(to.lat), lng: String(to.lng) });
+  }
+
   function onFilterChange(patch: Partial<FilterValues>) {
     // Only touch the keys that were actually changed ('' clears a filter).
     const changes: Record<string, string> = {};
@@ -113,6 +120,13 @@ export function Home() {
   return (
     <div className="page">
       <h1>Events near you</h1>
+      <div className="chip-row city-row" role="group" aria-label="City">
+        {CITIES.map((c) => (
+          <button key={c.name} type="button" className="chip" aria-pressed={city === c} onClick={() => showCity(c)}>
+            {c.name}
+          </button>
+        ))}
+      </div>
       <SurpriseMe search={{ lat, lng, radiusKm, ...(category ? { category } : {}) }} />
       <div className="page-grid">
         <SearchFilters
@@ -136,6 +150,11 @@ export function Home() {
               <EmptyState title="No upcoming events match these filters" icon="music">
                 <p>Try a wider radius or different dates.</p>
                 <div className="empty-actions">
+                  {!city && (
+                    <button type="button" className="btn btn-primary" onClick={() => showCity(CITIES[0])}>
+                      See sample events in {CITIES[0].name}
+                    </button>
+                  )}
                   {(category || from || to) && (
                     <button type="button" className="btn btn-secondary" onClick={() => update({ category: '', from: '', to: '' })}>
                       Clear filters
