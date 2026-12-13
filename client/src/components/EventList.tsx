@@ -19,12 +19,15 @@ interface CardProps {
   active?: boolean;
   /** Called with the event's id while the card is hovered or focused, then with null. */
   onHover?: (id: string | null) => void;
+  /** Shows an event that is still being typed into the form: no link, and gaps are named. */
+  preview?: { cover?: string };
 }
 
 export const cardId = (eventId: string) => `event-card-${eventId}`;
 
-export function EventCard({ event, active, onHover }: CardProps) {
-  const cover = event.photoIds?.[0];
+export function EventCard({ event, active, onHover, preview }: CardProps) {
+  const photoId = event.photoIds?.[0];
+  const cover = preview ? preview.cover : photoId && photoUrl(event.id, photoId);
   return (
     <li
       id={cardId(event.id)}
@@ -35,7 +38,7 @@ export function EventCard({ event, active, onHover }: CardProps) {
       onBlur={() => onHover?.(null)}
     >
       {cover ? (
-        <img className="event-cover" src={photoUrl(event.id, cover)} alt="" loading="lazy" />
+        <img className="event-cover" src={cover} alt="" loading="lazy" />
       ) : (
         <div className={`event-cover event-cover-empty badge-${event.category}`} aria-hidden="true">
           <CategoryIcon category={event.category} />
@@ -43,13 +46,13 @@ export function EventCard({ event, active, onHover }: CardProps) {
       )}
       <span className={`badge badge-${event.category}`}>{event.category}</span>
       <h3>
-        <Link to={`/events/${event.id}`}>{event.title}</Link>
+        {preview ? event.title : <Link to={`/events/${event.id}`}>{event.title}</Link>}
       </h3>
-      <span className="meta">{formatDateTime(event.startsAt)}</span>
+      <span className="meta">{event.startsAt ? formatDateTime(event.startsAt) : 'Date and time'}</span>
       {event.distanceKm !== undefined && <span className="meta">{event.distanceKm} km away</span>}
       <div className="event-card-foot">
         <span className="price">{formatPrice(event.price)}</span>
-        <SeatsLabel seatsLeft={event.seatsLeft} />
+        {preview && !event.capacity ? <span className="muted">Set a capacity</span> : <SeatsLabel seatsLeft={event.seatsLeft} />}
       </div>
     </li>
   );

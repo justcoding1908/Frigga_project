@@ -45,3 +45,10 @@
 /* The footer stays at the bottom of short pages. */
 #root { display: flex; flex-direction: column; min-height: 100vh; }
 main { width: 100%; margin-bottom: var(--space-6); }
+
+/* Event form: details on the left; map, photos and preview on the right. */
+@media (min-width: 900px) {
+  .event-form { max-width: none; }
+  .event-form fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); }
+  .event-form .form-preview { grid-template-columns: minmax(0, 1fr); }
+}

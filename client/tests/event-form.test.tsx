@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -96,6 +96,23 @@ describe('Event form', () => {
       lat: 18.75,
       lng: 73.4,
     });
+  });
+
+  it('previews the card as the form is filled in', () => {
+    renderWithProviders(<EventCreate />, { user: organizer });
+    const preview = within(screen.getByRole('region', { name: 'Preview' }));
+    expect(preview.getByRole('heading', { name: 'Your event title' })).toBeInTheDocument();
+    expect(preview.getByText('Set a capacity')).toBeInTheDocument();
+
+    type('Title', 'Open Mic');
+    type('Category', 'music');
+    type('Capacity', '30');
+    type('Ticket price (₹)', '150');
+    expect(preview.getByRole('heading', { name: 'Open Mic' })).toBeInTheDocument();
+    expect(preview.getByText('music')).toBeInTheDocument();
+    expect(preview.getByText('30 seats left')).toBeInTheDocument();
+    expect(preview.getByText('₹150')).toBeInTheDocument();
+    expect(preview.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('edit mode is prefilled, guards capacity and saves', async () => {

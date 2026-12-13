@@ -2,8 +2,11 @@ import { AxiosError } from 'axios';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { errorMessage } from '../api/client';
 import { CATEGORIES, type EventInput, type EventItem } from '../api/types';
+import { photoUrl } from '../api/events';
+import { useObjectUrl } from '../hooks/useObjectUrl';
 import { isoToLocalInput, localInputToIso } from '../lib/dates';
 import type { PhotoChanges } from '../lib/photos';
+import { EventCard } from './EventList';
 import { LocationPicker, type LatLng } from './LocationPicker';
 import { PhotoPicker } from './PhotoPicker';
 
@@ -111,6 +114,38 @@ function Field({
   );
 }
 
+/** The search card for what has been typed so far. */
+function Preview({ values, event, photos }: { values: Values; event?: EventItem; photos: PhotoChanges }) {
+  const added = useObjectUrl(photos.add[0]);
+  const kept = event?.photoIds?.find((id) => !photos.remove.includes(id));
+  const cover = kept ? photoUrl(event!.id, kept) : added;
+  const capacity = Math.max(0, Math.floor(Number(values.capacity) || 0));
+  const card: EventItem = {
+    id: 'preview',
+    title: values.title.trim() || 'Your event title',
+    description: '',
+    category: values.category || 'other',
+    startsAt: localInputToIso(values.startsAt),
+    endsAt: '',
+    lat: 0,
+    lng: 0,
+    address: '',
+    capacity,
+    seatsBooked: event?.seatsBooked ?? 0,
+    seatsLeft: Math.max(0, capacity - (event?.seatsBooked ?? 0)),
+    price: Math.max(0, Number(values.price) || 0),
+    organizer: '',
+  };
+  return (
+    <section aria-label="Preview">
+      <p className="field-label">How attendees will see it</p>
+      <ul className="event-grid form-preview">
+        <EventCard event={card} preview={{ cover }} />
+      </ul>
+    </section>
+  );
+}
+
 interface Props {
   /** Present when editing. */
   event?: EventItem;
@@ -162,89 +197,94 @@ export function EventForm({ event, submitLabel, busy, error, readOnly = false, o
     // noValidate: our own messages replace the browser's pop-ups.
     <form className="card event-form" onSubmit={submit} noValidate>
       <fieldset disabled={readOnly}>
-        <Field id="event-title" label="Title" error={errors.title}>
-          <input {...a11y('title')} value={values.title} onChange={(e) => set('title', e.target.value)} />
-        </Field>
-        <Field id="event-description" label="Description" error={errors.description}>
-          <textarea
-            {...a11y('description')}
-            rows={4}
-            value={values.description}
-            onChange={(e) => set('description', e.target.value)}
-          />
-        </Field>
-        <Field id="event-category" label="Category" error={errors.category}>
-          <select {...a11y('category')} value={values.category} onChange={(e) => set('category', e.target.value)}>
-            <option value="">Choose…</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="field-row">
-          <Field id="event-startsAt" label="Starts" error={errors.startsAt}>
-            <input
-              {...a11y('startsAt')}
-              type="datetime-local"
-              value={values.startsAt}
-              onChange={(e) => set('startsAt', e.target.value)}
+        <div className="form-column">
+          <Field id="event-title" label="Title" error={errors.title}>
+            <input {...a11y('title')} value={values.title} onChange={(e) => set('title', e.target.value)} />
+          </Field>
+          <Field id="event-description" label="Description" error={errors.description}>
+            <textarea
+              {...a11y('description')}
+              rows={4}
+              value={values.description}
+              onChange={(e) => set('description', e.target.value)}
             />
           </Field>
-          <Field id="event-endsAt" label="Ends" error={errors.endsAt}>
-            <input
-              {...a11y('endsAt')}
-              type="datetime-local"
-              value={values.endsAt}
-              onChange={(e) => set('endsAt', e.target.value)}
+          <Field id="event-category" label="Category" error={errors.category}>
+            <select {...a11y('category')} value={values.category} onChange={(e) => set('category', e.target.value)}>
+              <option value="">Choose…</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="field-row">
+            <Field id="event-startsAt" label="Starts" error={errors.startsAt}>
+              <input
+                {...a11y('startsAt')}
+                type="datetime-local"
+                value={values.startsAt}
+                onChange={(e) => set('startsAt', e.target.value)}
+              />
+            </Field>
+            <Field id="event-endsAt" label="Ends" error={errors.endsAt}>
+              <input
+                {...a11y('endsAt')}
+                type="datetime-local"
+                value={values.endsAt}
+                onChange={(e) => set('endsAt', e.target.value)}
+              />
+            </Field>
+          </div>
+          <Field id="event-address" label="Exact address" error={errors.address}>
+            <textarea
+              {...a11y('address')}
+              rows={3}
+              placeholder="Building or venue, street, area, nearby landmark"
+              value={values.address}
+              onChange={(e) => set('address', e.target.value)}
             />
           </Field>
-        </div>
-        <Field id="event-address" label="Exact address" error={errors.address}>
-          <textarea
-            {...a11y('address')}
-            rows={3}
-            placeholder="Building or venue, street, area, nearby landmark"
-            value={values.address}
-            onChange={(e) => set('address', e.target.value)}
-          />
-        </Field>
-        <p className="muted">People use this to reach you. Also drop the map pin at the entrance.</p>
-        <Field id="event-capacity" label="Capacity" error={errors.capacity}>
-          <input
-            {...a11y('capacity')}
-            type="number"
-            min={1}
-            step={1}
-            value={values.capacity}
-            onChange={(e) => set('capacity', e.target.value)}
-          />
-        </Field>
-        <Field id="event-price" label="Ticket price (₹)" error={errors.price}>
-          <input
-            {...a11y('price')}
-            type="number"
-            min={0}
-            step={1}
-            value={values.price}
-            onChange={(e) => set('price', e.target.value)}
-          />
-        </Field>
-        <p className="muted">Enter 0 for a free event.</p>
-
-        <div className="field">
-          <span className="field-label">Location</span>
-          <LocationPicker value={values.location} onChange={(p) => set('location', p)} disabled={readOnly} />
-          <p className="muted">
-            {values.location
-              ? `Lat ${values.location.lat}, lng ${values.location.lng}`
-              : 'Click the map to drop the pin.'}
-          </p>
-          {errors.location && <p className="field-error">{errors.location}</p>}
+          <p className="muted">People use this to reach you. Also drop the map pin at the entrance.</p>
+          <Field id="event-capacity" label="Capacity" error={errors.capacity}>
+            <input
+              {...a11y('capacity')}
+              type="number"
+              min={1}
+              step={1}
+              value={values.capacity}
+              onChange={(e) => set('capacity', e.target.value)}
+            />
+          </Field>
+          <Field id="event-price" label="Ticket price (₹)" error={errors.price}>
+            <input
+              {...a11y('price')}
+              type="number"
+              min={0}
+              step={1}
+              value={values.price}
+              onChange={(e) => set('price', e.target.value)}
+            />
+          </Field>
+          <p className="muted">Enter 0 for a free event.</p>
         </div>
 
-        <PhotoPicker eventId={event?.id} photoIds={event?.photoIds ?? []} value={photos} onChange={setPhotos} />
+        <div className="form-column">
+          <div className="field">
+            <span className="field-label">Location</span>
+            <LocationPicker value={values.location} onChange={(p) => set('location', p)} disabled={readOnly} />
+            <p className="muted">
+              {values.location
+                ? `Lat ${values.location.lat}, lng ${values.location.lng}`
+                : 'Click the map to drop the pin.'}
+            </p>
+            {errors.location && <p className="field-error">{errors.location}</p>}
+          </div>
+
+          <PhotoPicker eventId={event?.id} photoIds={event?.photoIds ?? []} value={photos} onChange={setPhotos} />
+          {!readOnly && <Preview values={values} event={event} photos={photos} />}
+        </div>
       </fieldset>
 
       {Object.keys(errors).length > 0 && (
