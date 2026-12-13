@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import type { EventItem } from '../../api/types';
+import { Analytics } from '../../components/Analytics';
 import { ConfirmButton } from '../../components/ConfirmButton';
+import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useDeleteEvent, useMyEvents } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
+import { useTitle } from '../../hooks/useTitle';
 
 const startTime = (e: EventItem) => new Date(e.startsAt).getTime();
 
@@ -14,6 +17,31 @@ export function splitEvents(events: EventItem[], now = Date.now()) {
     upcoming: events.filter((e) => startTime(e) > now).sort((a, b) => startTime(a) - startTime(b)),
     past: events.filter((e) => startTime(e) <= now).sort((a, b) => startTime(b) - startTime(a)),
   };
+}
+
+/** Totals across every event, past and upcoming. Each event counts equally towards the fill rate. */
+export function summarize(events: EventItem[]) {
+  const bookings = events.reduce((sum, e) => sum + e.seatsBooked, 0);
+  const fill = events.reduce((sum, e) => sum + (e.capacity > 0 ? e.seatsBooked / e.capacity : 0), 0);
+  return { events: events.length, bookings, fillPercent: events.length ? Math.round((fill / events.length) * 100) : 0 };
+}
+
+function Summary({ events }: { events: EventItem[] }) {
+  const totals = summarize(events);
+  return (
+    <dl className="summary">
+      {[
+        ['Total events', totals.events],
+        ['Total bookings', totals.bookings],
+        ['Average fill rate', `${totals.fillPercent}%`],
+      ].map(([label, value]) => (
+        <div key={label} className="card summary-item">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function ManagedEvent({ event, started }: { event: EventItem; started: boolean }) {
@@ -29,6 +57,7 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
       <span className="meta">
         {event.seatsBooked} of {event.capacity} seats booked
       </span>
+      <progress className="seat-bar" max={event.capacity} value={event.seatsBooked} aria-label={`Seats booked for ${event.title}`} />
       <span className="meta">{formatPrice(event.price)}</span>
       <div className="card-actions">
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/edit`}>
@@ -37,13 +66,20 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/attendees`}>
           Attendees
         </Link>
-        <ConfirmButton
-          label="Delete"
-          question="Delete this event and its bookings? Paid tickets are refunded."
-          confirmLabel="Yes, delete"
-          busy={remove.isPending}
-          onConfirm={() => remove.mutate(event.id)}
-        />
+        {new Date(event.endsAt) > new Date() && (
+          <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/checkin`}>
+            Check in
+          </Link>
+        )}
+        {!started && (
+          <ConfirmButton
+            label="Delete"
+            question="Delete this event and its bookings? Paid tickets are refunded."
+            confirmLabel="Yes, delete"
+            busy={remove.isPending}
+            onConfirm={() => remove.mutate(event.id)}
+          />
+        )}
       </div>
       {remove.error && (
         <p className="field-error" role="alert">
@@ -69,7 +105,8 @@ function Section({ title, events, started }: { title: string; events: EventItem[
 }
 
 export function Dashboard() {
-  const { data, isPending, error } = useMyEvents();
+  useTitle('My events');
+  const { data, isPending, error, refetch } = useMyEvents();
   const { upcoming, past } = splitEvents(data ?? []);
 
   return (
@@ -80,13 +117,22 @@ export function Dashboard() {
           New event
         </Link>
       </div>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {errorMessage(error)}
-        </p>
+      {error && <ErrorState title="Could not load your events" error={error} onRetry={() => void refetch()} />}
+      {isPending && <SkeletonCards label="Loading your events…" />}
+      {data && data.length === 0 && (
+        <EmptyState title="You haven't created any events yet" icon="market">
+          <p>List your first one and people nearby can book it.</p>
+          <Link className="btn btn-primary" to="/organizer/events/new">
+            Create your first event
+          </Link>
+        </EmptyState>
       )}
-      {isPending && <p className="muted">Loading…</p>}
-      {data && data.length === 0 && <p className="empty">You haven't created any events yet.</p>}
+      {data && data.length > 0 && (
+        <>
+          <Summary events={data} />
+          <Analytics events={data} />
+        </>
+      )}
       <Section title="Upcoming" events={upcoming} started={false} />
       <Section title="Past" events={past} started />
     </div>

@@ -1,0 +1,37 @@
+/* Candy cursors, for mice and trackpads only. Text fields, the map and disabled buttons keep their own. */
+@media (pointer: fine) {
+  html { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M3 2v24l6-6 4 9 6-3-4-8h9z' fill='%23ff7ec0' stroke='%237f1625' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M6 9l7 7M6 16l4 4' stroke='%23fcf9f0' stroke-width='2' fill='none'/%3E%3C/svg%3E") 3 2, auto; }
+  a[href],
+  button:not(:disabled),
+  select,
+  input[type='range'],
+  input[type='file'],
+  .btn:not(:disabled):not([aria-disabled='true']),
+  .chip,
+  .leaflet-marker-icon.leaflet-interactive { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M17 17l12 12' stroke='%237f1625' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ffcfda' stroke='%237f1625' stroke-width='2'/%3E%3Cpath d='M12 12a2 2 0 1 1 3 2a5 5 0 1 1-4-7a7.5 7.5 0 0 1 9 5' fill='none' stroke='%23cb0170' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") 5 5, pointer; }
+}
+
+/* Confetti (lib/confetti.ts). */
+.confetti { position: fixed; inset: 0; z-index: 3000; overflow: hidden; pointer-events: none; }
+.confetti i { position: absolute; top: -20px; width: 8px; height: 16px; border-radius: 2px; animation: confetti-fall linear forwards; }
+.confetti i.round { width: 12px; height: 12px; border-radius: 50%; }
+@keyframes confetti-fall {
+  to { transform: translate(var(--drift), 110vh) rotate(var(--spin)); }
+}
+
+/* Landing page */
+.landing { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding-top: var(--space-6); }
+.landing h1 { font-size: clamp(2.25rem, 6vw, 3.75rem); max-width: 16ch; }
+.landing-lead { font-size: var(--text-lg); color: var(--text-muted); max-width: 40ch; }
+.landing-stickers { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); margin-bottom: var(--space-5); }
+.landing-sticker { display: grid; place-items: center; width: 56px; height: 56px; border: 1.5px solid var(--color-primary); border-radius: 50%; color: var(--color-primary); }
+.landing-sticker .category-icon { width: 55%; }
+.landing-stickers > :nth-child(odd) { transform: rotate(-9deg); }
+.landing-stickers > :nth-child(even) { transform: rotate(8deg) translateY(8px); }
+.landing-paths { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); width: 100%; max-width: 760px; margin: var(--space-4) 0 var(--space-5); }
+.landing-path { display: grid; gap: var(--space-3); justify-items: center; align-content: start; padding: var(--space-6) var(--space-5); border: 1.5px solid var(--color-primary); border-radius: var(--radius-lg); }
+.landing-path-user { background: var(--candy-strawberry); }
+.landing-path-organizer { background: var(--candy-violet); }
+.landing-path h2, .landing-path p { margin: 0; }
+.landing-path .btn { width: 100%; }
+.landing-path .btn-secondary:hover { background: var(--neutral-50); }

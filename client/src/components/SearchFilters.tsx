@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATEGORIES } from '../api/types';
-import { todayInput } from '../lib/dates';
+import { QUICK_DATES, quickDateRange, todayInput } from '../lib/dates';
 
 export interface FilterValues {
   radiusKm: number;
@@ -21,8 +21,29 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
   // Only used on phones, where the panel collapses behind a toggle.
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+
   return (
     <section className="filters card" aria-label="Search filters">
+      {/* Outside the collapsible panel, so categories stay one tap away on phones. */}
+      <div className="chip-row chip-row-scroll" role="group" aria-label="Category">
+        {['', ...CATEGORIES].map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="chip"
+            aria-pressed={values.category === c}
+            onClick={() => onChange({ category: c })}
+          >
+            {c ? c.charAt(0).toUpperCase() + c.slice(1) : 'All'}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         className="btn btn-secondary filters-toggle"
@@ -32,6 +53,8 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
       >
         Filters
       </button>
+      {/* Phones: tapping outside the drawer closes it. */}
+      {open && <div className="filters-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />}
       <div id="filters-panel" className={`filters-panel${open ? ' is-open' : ''}`}>
         <div className="field">
           <label htmlFor="radius">Radius: {values.radiusKm} km</label>
@@ -45,16 +68,23 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
             onChange={(e) => onChange({ radiusKm: Number(e.target.value) })}
           />
         </div>
-        <div className="field">
-          <label htmlFor="category">Category</label>
-          <select id="category" value={values.category} onChange={(e) => onChange({ category: e.target.value })}>
-            <option value="">All categories</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+        <div className="chip-row filters-dates" role="group" aria-label="Quick dates">
+          {QUICK_DATES.map(({ key, label }) => {
+            const range = quickDateRange(key);
+            const active = values.from === range.from && values.to === range.to;
+            return (
+              <button
+                key={key}
+                type="button"
+                className="chip"
+                aria-pressed={active}
+                // A second tap on the active chip clears the dates again.
+                onClick={() => onChange(active ? { from: '', to: '' } : range)}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
         <div className="field">
           <label htmlFor="from">From</label>
@@ -85,6 +115,9 @@ export function SearchFilters({ values, onChange, onUseLocation, locating, locat
             {locationError}
           </p>
         )}
+        <button type="button" className="btn btn-primary filters-done" onClick={() => setOpen(false)}>
+          Show results
+        </button>
       </div>
     </section>
   );

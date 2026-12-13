@@ -4,12 +4,16 @@ import { errorMessage } from '../api/client';
 import type { Role } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { safeNext } from '../lib/nextPath';
+import { useTitle } from '../hooks/useTitle';
 
 export function Register() {
+  useTitle('Sign up');
   const { register } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' as Role });
+  // The landing page's organizer button preselects the account type.
+  const role: Role = params.get('role') === 'organizer' ? 'organizer' : 'user';
+  const [form, setForm] = useState({ name: '', email: '', password: '', role });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -30,10 +34,12 @@ export function Register() {
   return (
     <div className="page">
       <h1>Create an account</h1>
-      <form className="form" onSubmit={onSubmit}>
-        <input aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+      <form className="form" onSubmit={onSubmit} autoComplete="off">
+        <input name="name" autoComplete="off" aria-label="Name" placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
         <input
           type="email"
+          name="email"
+          autoComplete="off"
           aria-label="Email"
           placeholder="Email"
           value={form.email}
@@ -42,6 +48,7 @@ export function Register() {
         />
         <input
           type="password"
+          autoComplete="new-password"
           aria-label="Password"
           placeholder="Password (8+ characters)"
           minLength={8}

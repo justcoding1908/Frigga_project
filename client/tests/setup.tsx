@@ -6,7 +6,14 @@ afterEach(() => cleanup());
 
 // Leaflet doesn't render in jsdom: replace the map components with light test doubles.
 vi.mock('../src/components/EventMap', () => ({
-  EventMap: ({ events }: { events: { id: string }[] }) => <div data-testid="event-map">{events.length} markers</div>,
+  EventMap: ({ events, activeId, onSelect }: { events: { id: string }[]; activeId?: string | null; onSelect?: (id: string) => void }) => (
+    <div data-testid="event-map" data-active={activeId ?? ''}>
+      {events.length} markers
+      {events.map((e) => (
+        <button key={e.id} type="button" aria-label={`pin ${e.id}`} onClick={() => onSelect?.(e.id)} />
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('../src/components/LocationPicker', () => ({

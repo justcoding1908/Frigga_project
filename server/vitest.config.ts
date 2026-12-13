@@ -15,6 +15,7 @@ export default defineConfig({
       // Fake keys, set here so a developer's real ones in .env are never used by tests.
       RAZORPAY_KEY_ID: 'rzp_test_fake',
       RAZORPAY_KEY_SECRET: 'fake-razorpay-secret',
+      PAYMENTS_MODE: 'razorpay',
     },
   },
 });

@@ -41,6 +41,7 @@ function mockApi(bookings: MyBooking[] = []) {
   return {
     list: vi.spyOn(bookingsApi, 'listMyBookings').mockResolvedValue(bookings),
     refunds: vi.spyOn(bookingsApi, 'listRefunds').mockResolvedValue([]),
+    holds: vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([]),
     start: vi.spyOn(bookingsApi, 'startCheckout').mockResolvedValue(checkout),
     confirm: vi.spyOn(bookingsApi, 'confirmCheckout').mockResolvedValue({ seatsLeft: 19 }),
     abandon: vi.spyOn(bookingsApi, 'abandonCheckout').mockResolvedValue(),
@@ -51,7 +52,12 @@ function mockApi(bookings: MyBooking[] = []) {
 
 const bookButton = () => screen.findByRole('button', { name: 'Book a Seat · ₹250' });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.querySelectorAll('.confetti').forEach((layer) => layer.remove());
+});
+
+const confetti = () => document.querySelector('.confetti');
 
 describe('paying for a ticket', () => {
   it('holds a seat, opens the payment window and confirms', async () => {
@@ -66,6 +72,7 @@ describe('paying for a ticket', () => {
     expect(open).toHaveBeenCalledWith(checkout, expect.objectContaining({ description: 'Jazz Night' }));
     expect(api.free).not.toHaveBeenCalled();
     expect(api.abandon).not.toHaveBeenCalled();
+    await waitFor(() => expect(confetti()).not.toBeNull());
   });
 
   it('gives the seat back when the window is closed', async () => {
@@ -77,6 +84,8 @@ describe('paying for a ticket', () => {
     await user.click(await bookButton());
 
     await waitFor(() => expect(api.abandon).toHaveBeenCalledWith('e1'));
+    await bookButton();
+    expect(confetti()).toBeNull();
     expect(api.confirm).not.toHaveBeenCalled();
   });
 
@@ -132,5 +141,76 @@ describe('paying for a ticket', () => {
 
     expect(await screen.findByText('₹199 refunded')).toBeInTheDocument();
     expect(screen.getByText('₹99 — refund in progress')).toBeInTheDocument();
+  });
+});
+
+describe('simulated payments', () => {
+  const simulated = { ...checkout, simulated: true };
+
+  async function openWindow() {
+    const api = mockApi();
+    api.start.mockResolvedValue(simulated);
+    const pay = vi.spyOn(bookingsApi, 'simulatePayment').mockResolvedValue(proof);
+    const razorpayWindow = vi.spyOn(checkoutWindow, 'openCheckout');
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={event} />, { user: makeUser() });
+    await user.click(await bookButton());
+    await screen.findByRole('dialog', { name: 'Test payment' });
+    expect(razorpayWindow).not.toHaveBeenCalled();
+    return { api, pay, user };
+  }
+
+  it('can fail and then pay, which confirms the booking', async () => {
+    const { api, pay, user } = await openWindow();
+
+    await user.click(screen.getByRole('button', { name: 'Fail payment' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Payment failed');
+    expect(pay).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Pay ₹250' }));
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('e1', proof));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.abandon).not.toHaveBeenCalled();
+  });
+
+  it('gives the seat back when closed', async () => {
+    const { api, user } = await openWindow();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(api.abandon).toHaveBeenCalledWith('e1'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(api.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('review fixes', () => {
+  it('offers a retry when the held seats cannot be loaded', async () => {
+    const api = mockApi();
+    api.holds.mockRejectedValueOnce(new Error('Server is down'));
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={{ ...event, seatsLeft: 0 }} />, { user: makeUser() });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your booking');
+    expect(screen.queryByRole('button', { name: 'No seats left' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: 'No seats left' })).toBeDisabled();
+  });
+
+  it('keeps the payment window while a payment is on its way, even on Back', async () => {
+    const api = mockApi();
+    api.start.mockResolvedValue({ ...checkout, simulated: true });
+    let finish!: (p: typeof proof) => void;
+    vi.spyOn(bookingsApi, 'simulatePayment').mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    renderWithProviders(<BookingButton event={event} />, { user: makeUser() });
+
+    await user.click(await bookButton());
+    await user.click(await screen.findByRole('button', { name: 'Pay ₹250' }));
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(api.abandon).not.toHaveBeenCalled();
+
+    finish(proof);
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith('e1', proof));
   });
 });

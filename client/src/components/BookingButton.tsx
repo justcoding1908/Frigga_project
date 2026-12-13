@@ -2,9 +2,17 @@ import { Link, useLocation } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import type { EventItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { useBookSeat, useBuyTicket, useCancelBooking, useMyBookings } from '../hooks/queries';
+import {
+  useBookSeat,
+  useBuyTicket,
+  useCancelBooking,
+  useHolds,
+  useMyBookings,
+  useReleaseHold,
+} from '../hooks/queries';
 import { formatPrice } from '../lib/money';
 import { ConfirmButton } from './ConfirmButton';
+import { Ticket } from './Ticket';
 
 export function organizerId(event: EventItem): string | undefined {
   const o = event.organizer;
@@ -18,6 +26,8 @@ export function BookingButton({ event }: { event: EventItem }) {
   const location = useLocation();
   const isOwner = !!user && organizerId(event) === user.id;
   const bookings = useMyBookings(!!user && !isOwner);
+  const holds = useHolds(!!user && !isOwner);
+  const release = useReleaseHold();
   const book = useBookSeat();
   const buy = useBuyTicket();
   const cancel = useCancelBooking();
@@ -35,10 +45,16 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   if (isOwner) {
+    // A started event can only be looked at, as on the dashboard.
     return (
-      <Link className="btn btn-secondary" to={`/organizer/events/${event.id}/edit`}>
-        Manage event
-      </Link>
+      <div className="card-actions">
+        <Link className="btn btn-primary" to={`/organizer/events/${event.id}/edit`}>
+          {new Date(event.startsAt) <= new Date() ? 'View' : 'Edit'}
+        </Link>
+        <Link className="btn btn-secondary" to={`/organizer/events/${event.id}/attendees`}>
+          Attendees
+        </Link>
+      </div>
     );
   }
 
@@ -50,7 +66,7 @@ export function BookingButton({ event }: { event: EventItem }) {
     );
   }
 
-  if (bookings.isPending) {
+  if (bookings.isPending || holds.isPending) {
     return (
       <button type="button" className="btn btn-secondary is-loading" disabled>
         Checking your booking
@@ -59,13 +75,14 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   // Without the list we can't tell whether this is booked, so offer a retry, not "Book a Seat".
-  if (bookings.isError && !bookings.data) {
+  const failed = [bookings, holds].filter((q) => q.isError && !q.data);
+  if (failed.length > 0) {
     return (
       <div className="booking-area">
         <p className="field-error" role="alert">
-          Could not check your booking: {errorMessage(bookings.error)}
+          Could not check your booking: {errorMessage(failed[0]!.error)}
         </p>
-        <button type="button" className="btn btn-secondary" onClick={() => void bookings.refetch()}>
+        <button type="button" className="btn btn-secondary" onClick={() => failed.forEach((q) => void q.refetch())}>
           Try again
         </button>
       </div>
@@ -73,10 +90,12 @@ export function BookingButton({ event }: { event: EventItem }) {
   }
 
   const booking = bookings.data?.find((b) => b.event.id === event.id);
-  const error = book.error ?? buy.error ?? cancel.error;
+  const hold = holds.data?.find((h) => h.eventId === event.id);
+  const error = book.error ?? buy.error ?? cancel.error ?? release.error;
   const resetErrors = () => {
     book.reset();
     buy.reset();
+    release.reset();
   };
   const cancelNow = () => {
     resetErrors();
@@ -107,6 +126,35 @@ export function BookingButton({ event }: { event: EventItem }) {
         Cancel Booking
       </button>
     );
+  } else if (hold) {
+    // Their own held seat counts as taken, so this comes before "No seats left".
+    button = (
+      <>
+        <p className="muted">A seat is held for you until you pay.</p>
+        <button
+          type="button"
+          className={`btn btn-primary${busy ? ' is-loading' : ''}`}
+          disabled={busy || release.isPending}
+          onClick={() => {
+            resetErrors();
+            buy.mutate({ eventId: event.id, title: event.title, buyer: user });
+          }}
+        >
+          Complete payment · {formatPrice(hold.amountPaid)}
+        </button>
+        <button
+          type="button"
+          className={`btn btn-secondary${release.isPending ? ' is-loading' : ''}`}
+          disabled={busy || release.isPending}
+          onClick={() => {
+            resetErrors();
+            release.mutate(event.id);
+          }}
+        >
+          Release seat
+        </button>
+      </>
+    );
   } else if (event.seatsLeft <= 0 && !busy) {
     button = (
       <button type="button" className="btn btn-secondary" disabled>
@@ -133,6 +181,7 @@ export function BookingButton({ event }: { event: EventItem }) {
 
   return (
     <div className="booking-area">
+      {booking && <Ticket key={event.id} eventId={event.id} />}
       {button}
       {error && (
         <p className="field-error" role="alert">

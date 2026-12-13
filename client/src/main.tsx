@@ -1,3 +1,5 @@
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/fredoka';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 import { QueryClientProvider } from '@tanstack/react-query';

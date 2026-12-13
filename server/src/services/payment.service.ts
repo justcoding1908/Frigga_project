@@ -1,10 +1,13 @@
 import type { FilterQuery } from 'mongoose';
+import { isSimulatedPayments } from '../config/env';
 import { Booking, HOLD_MINUTES, LATE_PAYMENT_WINDOW_MINUTES, type BookingAttrs, type BookingDoc } from '../models/Booking';
 import { Event } from '../models/Event';
 import { badRequest, conflict, HttpError, notFound } from '../utils/HttpError';
 import { isDuplicateKey } from '../utils/mongo';
 import { razorpay, type RazorpayPayment } from './razorpay';
 import { claimSeat, releaseSeat } from './seats';
+import { logger } from '../utils/logger';
+import { paySimulatedOrder } from './simulatedGateway';
 
 const REFUND_LOCK_MS = 2 * 60_000;
 const PAID_STATUSES = ['authorized', 'captured'];
@@ -39,7 +42,7 @@ export async function processRefund(bookingId: unknown): Promise<void> {
     if (owed > 0) await razorpay.refund(payment.id, owed);
     await Booking.updateOne({ _id: booking._id }, { $set: { refundStatus: 'refunded' } });
   } catch (err) {
-    console.error(`Refund for booking ${String(booking._id)} will be retried:`, (err as Error).message);
+    logger.error({ err }, `Refund for booking ${String(booking._id)} will be retried`);
   }
 }
 
@@ -157,7 +160,7 @@ export async function releaseExpiredHolds(filter: FilterQuery<BookingAttrs> = {}
     try {
       await releaseHold(booking);
     } catch (err) {
-      console.error(`Hold ${String(booking._id)} will be checked again:`, (err as Error).message);
+      logger.error({ err }, `Hold ${String(booking._id)} will be checked again`);
     }
   }
 }
@@ -184,7 +187,7 @@ async function recheckReleasedHolds() {
         await Booking.updateOne({ _id: booking._id }, { $set: { lateCheckDone: true } });
       }
     } catch (err) {
-      console.error(`Late payment check for ${String(booking._id)} failed:`, (err as Error).message);
+      logger.error({ err }, `Late payment check for ${String(booking._id)} failed`);
     }
   }
 }
@@ -204,6 +207,7 @@ function checkoutDetails(booking: BookingDoc) {
     amount: booking.amountPaid * 100,
     currency: 'INR' as const,
     keyId: razorpay.keyId(),
+    simulated: isSimulatedPayments,
     // A duration, not a time, so the buyer's clock doesn't matter.
     expiresInSeconds: Math.max(0, Math.floor((booking.holdExpiresAt!.getTime() - Date.now()) / 1000)),
   };
@@ -222,7 +226,13 @@ export async function startCheckout(eventId: string, userId: string) {
 
   const existing = await Booking.find({ event: event._id, user: userId, status: { $in: ['pending', 'active'] } });
   if (existing.some((b) => b.status === 'active')) throw conflict('Already booked');
-  const pending = existing[0];
+  let pending: BookingDoc | undefined = existing[0];
+  if (pending?.orderId && !razorpay.ownsOrder(pending.orderId)) {
+    // Left over from the other payment mode: end it (or confirm it, if it was paid) and start again.
+    await releaseHold(pending);
+    if (await Booking.exists({ event: event._id, user: userId, status: 'active' })) throw conflict('Already booked');
+    pending = undefined;
+  }
   if (pending) {
     if (!pending.orderId) throw conflict('Checkout is already starting. Try again in a moment.');
     // It may have been paid without us hearing: never offer a paid order again.
@@ -303,6 +313,18 @@ export async function confirmCheckout(eventId: string, userId: string, proof: Pa
   }
   const event = await Event.findById(eventId).select('capacity seatsBooked');
   return { booking: current, seatsLeft: event ? event.capacity - event.seatsBooked : 0 };
+}
+
+/** The buyer pressed "Pay" in the pretend payment window. Only routed in simulated mode. */
+export async function simulatePayment(eventId: string, userId: string) {
+  const booking = await Booking.findOne({
+    event: eventId,
+    user: userId,
+    status: 'pending',
+    holdExpiresAt: { $gt: new Date() },
+  });
+  if (!booking?.orderId) throw conflict('Your seat is no longer held. Please start again.');
+  return paySimulatedOrder(booking.orderId, booking.amountPaid * 100);
 }
 
 /** The user closed the payment window. */

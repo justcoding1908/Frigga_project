@@ -4,8 +4,10 @@ import { errorMessage } from '../api/client';
 import * as eventsApi from '../api/events';
 import * as messagesApi from '../api/messages';
 import type { EventInput, EventSearch, User } from '../api/types';
+import { celebrate } from '../lib/confetti';
 import type { PhotoChanges } from '../lib/photos';
 import { openCheckout } from '../lib/razorpay';
+import { openSimulatedCheckout } from '../lib/simulatedCheckout';
 
 export type SearchParams = Omit<EventSearch, 'page'>;
 
@@ -30,13 +32,17 @@ export function useSearchEvents(params: SearchParams, enabled = true) {
   });
 }
 
+export const SOLD_OUT_REFRESH_MS = 30_000;
+
 /** `fresh` refetches on mount, for forms that copy the data once. */
 export function useEvent(id: string | undefined, { fresh = false }: { fresh?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.event(id ?? ''),
     queryFn: () => eventsApi.getEvent(id!),
     enabled: !!id,
-    ...(fresh ? { refetchOnMount: 'always' as const } : {}),
+    refetchOnMount: fresh ? 'always' : true,
+    // Holds expire and people cancel, so keep looking while a page shows no seats.
+    refetchInterval: (query) => (!fresh && query.state.data?.seatsLeft === 0 ? SOLD_OUT_REFRESH_MS : false),
   });
 }
 
@@ -97,7 +103,21 @@ function useInvalidateAll() {
 
 export function useBookSeat() {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId), onSettled: invalidate });
+  return useMutation({
+    mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId),
+    onSuccess: celebrate,
+    onSettled: invalidate,
+  });
+}
+
+export function useHolds(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.myBookings, 'holds'],
+    queryFn: bookingsApi.listHolds,
+    enabled,
+    // Holds run out by themselves, so keep checking while there is one.
+    refetchInterval: (query) => (query.state.data?.length ? 30_000 : false),
+  });
 }
 
 export function useRefunds() {
@@ -113,12 +133,18 @@ export function useBuyTicket() {
       const checkout = await bookingsApi.startCheckout(eventId);
       let proof;
       try {
-        proof = await openCheckout(checkout, { description: title, name: buyer.name, email: buyer.email });
+        const details = { description: title, name: buyer.name, email: buyer.email };
+        proof = checkout.simulated
+          ? await openSimulatedCheckout(checkout, details, () => bookingsApi.simulatePayment(eventId))
+          : await openCheckout(checkout, details);
       } catch (err) {
         await bookingsApi.abandonCheckout(eventId);
         throw err;
       }
-      if (!proof) return bookingsApi.abandonCheckout(eventId);
+      if (!proof) {
+        await bookingsApi.abandonCheckout(eventId);
+        return false;
+      }
       try {
         await bookingsApi.confirmCheckout(eventId, proof);
       } catch (err) {
@@ -126,9 +152,19 @@ export function useBuyTicket() {
           `${errorMessage(err)}. If you were charged, your booking will be confirmed or refunded automatically.`,
         );
       }
+      return true;
+    },
+    onSuccess: (booked) => {
+      if (booked) celebrate();
     },
     onSettled: invalidate,
   });
+}
+
+/** Gives up a held seat without paying. */
+export function useReleaseHold() {
+  const invalidate = useInvalidateAll();
+  return useMutation({ mutationFn: (eventId: string) => bookingsApi.abandonCheckout(eventId), onSettled: invalidate });
 }
 
 export function useCancelBooking() {

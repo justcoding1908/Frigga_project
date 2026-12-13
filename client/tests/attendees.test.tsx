@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bookingsApi from '../src/api/bookings';
@@ -52,6 +53,32 @@ describe('Attendees page', () => {
     expect(screen.getByRole('link', { name: 'ravi@example.com' })).toHaveAttribute('href', 'mailto:ravi@example.com');
     expect(screen.getByRole('columnheader', { name: 'Booked at' })).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith('e1');
+  });
+
+  it('downloads the list as CSV', async () => {
+    vi.spyOn(eventsApi, 'getEvent').mockResolvedValue(event);
+    vi.spyOn(bookingsApi, 'listAttendees').mockResolvedValue([
+      { id: 'b1', event: 'e1', status: 'active', createdAt: now, cancelledAt: null, user: { name: 'Ravi', email: 'ravi@example.com' } },
+    ]);
+    // jsdom has no object URLs and can't follow a download link.
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => (blobs.push(blob), 'blob:csv'));
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const user = userEvent.setup();
+    render();
+
+    await screen.findByRole('cell', { name: 'Ravi' });
+    await user.click(screen.getByRole('button', { name: 'Download CSV' }));
+
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('attendees-book-club.csv');
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsText(blobs[0]!);
+    });
+    expect(text).toContain('"Name","Email","Booked at","Paid (INR)"');
+    expect(text).toContain('"Ravi","ravi@example.com",');
   });
 
   it('shows an empty state', async () => {

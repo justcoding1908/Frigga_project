@@ -2,17 +2,23 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
+import type { Logger } from 'pino';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { requestLogger } from './middleware/requestLogger';
 import { requireTrustedOrigin } from './middleware/requireTrustedOrigin';
 import { apiRouter } from './routes';
+import { logger } from './utils/logger';
 
-export function createApp(): Express {
+export function createApp({ log = logger }: { log?: Logger } = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Not trusting X-Forwarded-For by default: otherwise clients could spoof their IP and dodge
-  // the auth rate limit. When deploying behind a reverse proxy, set 'trust proxy' to its hop count.
+  // First, so that refused requests are logged too.
+  app.use(requestLogger(log));
+  // X-Forwarded-For is ignored unless TRUST_PROXY says there is a proxy: otherwise clients could
+  // spoof their IP and dodge the auth rate limit.
+  if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(
     cors({

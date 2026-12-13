@@ -47,6 +47,24 @@ describe('Organizer dashboard', () => {
     );
     expect(within(past).getByText('Old gig')).toBeInTheDocument();
     expect(within(past).getByRole('link', { name: 'View' })).toBeInTheDocument();
+    expect(within(past).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('shows totals, the average fill rate and a bar per event', async () => {
+    vi.spyOn(eventsApi, 'listMyEvents').mockResolvedValue([
+      event('1', 'Old gig', -2),
+      { ...event('2', 'Next gig', 2), capacity: 100, seatsBooked: 90, seatsLeft: 10 },
+    ]);
+    renderWithProviders(<Dashboard />, { user: organizer });
+
+    const bar = await screen.findByRole('progressbar', { name: 'Seats booked for Next gig' });
+    expect(bar).toHaveAttribute('value', '90');
+    expect(bar).toHaveAttribute('max', '100');
+    const total = (label: string) => screen.getByText(label).nextElementSibling;
+    expect(total('Total events')).toHaveTextContent('2');
+    expect(total('Total bookings')).toHaveTextContent('93');
+    // 30% and 90%, each event counting once.
+    expect(total('Average fill rate')).toHaveTextContent('60%');
   });
 
   it('asks for confirmation before deleting', async () => {

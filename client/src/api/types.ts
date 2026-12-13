@@ -81,12 +81,20 @@ export interface Checkout {
   keyId: string;
   /** How long the seat is still held. */
   expiresInSeconds: number;
+  /** The server is using pretend payments. */
+  simulated?: boolean;
 }
 
 export interface PaymentProof {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
+}
+
+/** A seat held for the signed-in user while they pay. */
+export interface Hold {
+  eventId: string;
+  amountPaid: number;
 }
 
 export interface Refund {
@@ -98,6 +106,7 @@ export interface Refund {
 }
 
 export interface Booking {
+  checkedInAt?: string | null;
   amountPaid?: number;
   id: string;
   event: string | EventItem;

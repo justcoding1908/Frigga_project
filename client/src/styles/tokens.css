@@ -1,51 +1,58 @@
 :root {
+  /* Candy accents: backgrounds and decoration only, always with cherry text on them. */
+  --candy-strawberry: #ffcfda;
+  --candy-violet: #c3c8ff;
+  --candy-lime: #d5d342;
+  --candy-bubblegum: #ff7ec0;
+  --candy-peach: #ffa67d;
+
   /* Brand */
-  --color-primary: #4338ca;
-  --color-primary-hover: #3730a3;
-  --color-primary-active: #312e81;
-  --color-primary-soft: #eef2ff;
-  --color-on-primary: #ffffff;
+  --color-primary: #7f1625;
+  --color-primary-hover: #661120;
+  --color-primary-active: #4d0c18;
+  --color-primary-soft: #ffe4ea;
+  --color-on-primary: #fcf9f0;
 
   /* Neutrals */
-  --neutral-50: #f9fafb;
-  --neutral-100: #f3f4f6;
-  --neutral-200: #e5e7eb;
-  --neutral-300: #d1d5db;
-  --neutral-400: #9ca3af;
-  --neutral-500: #6b7280;
-  --neutral-600: #4b5563;
-  --neutral-700: #374151;
-  --neutral-800: #1f2937;
-  --neutral-900: #111827;
+  --neutral-50: #fcf9f0;
+  --neutral-100: #f8eee4;
+  --neutral-200: #efd9d3;
+  --neutral-300: #c9969d;
+  --neutral-400: #a8747b;
+  --neutral-500: #8c575e;
+  --neutral-600: #7d464e;
+  --neutral-700: #66222c;
+  --neutral-800: #561520;
+  --neutral-900: #7f1625;
 
   /* Status */
-  --color-success: #047857;
-  --color-success-soft: #d1fae5;
-  --color-warning: #b45309;
-  --color-warning-soft: #fef3c7;
-  --color-danger: #b91c1c;
-  --color-danger-hover: #991b1b;
-  --color-danger-soft: #fee2e2;
+  --color-success: #47600f;
+  --color-success-soft: #eef0b8;
+  --color-warning: #9a4a0c;
+  --color-warning-soft: #ffe0cf;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8c1d18;
+  --color-danger-soft: #fde0dc;
 
   /* Category colours (badges and markers) */
-  --cat-music: #7c3aed;
-  --cat-sports: #047857;
-  --cat-food: #c2410c;
-  --cat-arts: #be185d;
-  --cat-dance: #a21caf;
-  --cat-books: #0e7490;
-  --cat-community: #1d4ed8;
-  --cat-education: #4d7c0f;
-  --cat-market: #a16207;
-  --cat-other: #4b5563;
+  --cat-music: #c3c8ff;
+  --cat-sports: #e2e16f;
+  --cat-food: #ffb695;
+  --cat-arts: #ff9ccd;
+  --cat-dance: #ffcfda;
+  --cat-books: #bfe3ee;
+  --cat-community: #e3cdf8;
+  --cat-education: #c9e6a8;
+  --cat-market: #ffdf8f;
+  --cat-other: #e9dcc4;
 
   /* Semantic */
   --bg: var(--neutral-50);
-  --surface: #ffffff;
+  --surface: #fffdf8;
   --text: var(--neutral-800);
   --text-muted: var(--neutral-600);
-  --border: var(--neutral-200);
-  --focus-ring: #6366f1;
+  --border: #dcb1b6;
+  --focus-ring: #cb0170;
 
   /* Spacing scale */
   --space-1: 4px;
@@ -58,25 +65,26 @@
   --space-8: 64px;
 
   /* Radii and shadows */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
-  --shadow-sm: 0 1px 2px rgb(17 24 39 / 8%);
-  --shadow-md: 0 4px 12px rgb(17 24 39 / 10%);
-  --shadow-lg: 0 10px 24px rgb(17 24 39 / 14%);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 10px 24px rgb(127 22 37 / 22%);
 
   /* Type */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fredoka Variable', var(--font-sans);
+  --font-sans: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --text-sm: 0.875rem;
   --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.75rem;
+  --text-lg: 1.375rem;
+  --text-xl: 2.25rem;
   --leading-tight: 1.25;
   --leading-normal: 1.5;
 
   /* Layout */
   --tap-target: 44px;
-  --nav-height: 56px;
+  --nav-height: 64px;
   --content-width: 1200px;
 }

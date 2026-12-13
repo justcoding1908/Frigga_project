@@ -94,7 +94,7 @@ describe('search', () => {
     const user = userEvent.setup();
     renderHome();
     await user.click(screen.getByRole('button', { name: 'Use my location' }));
-    await user.selectOptions(screen.getByLabelText('Category'), 'food');
+    await user.click(screen.getByRole('button', { name: 'Food' }));
 
     resolve({ coords: { latitude: 10, longitude: 20 } } as GeolocationPosition);
 
@@ -134,6 +134,7 @@ describe('login and sessions', () => {
   it('a failed bookings check offers a retry instead of "Book a Seat"', async () => {
     const { BookingButton } = await import('../src/components/BookingButton');
     vi.spyOn(bookingsApi, 'listMyBookings').mockRejectedValue(new Error('Server is down'));
+    vi.spyOn(bookingsApi, 'listHolds').mockResolvedValue([]);
     const startsAt = new Date(Date.now() + 864e5).toISOString();
     renderWithProviders(
       <BookingButton

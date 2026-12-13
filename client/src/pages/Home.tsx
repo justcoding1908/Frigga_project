@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { errorMessage } from '../api/client';
-import { EventList } from '../components/EventList';
+import { cardId, EventList } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
 import { SearchFilters, type FilterValues } from '../components/SearchFilters';
+import { SurpriseMe } from '../components/SurpriseMe';
+import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
 import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
 import { useSearchEvents } from '../hooks/queries';
 import { dateToIso } from '../lib/dates';
+import { useTitle } from '../hooks/useTitle';
 
 function num(value: string | null, fallback: number): number {
   if (value === null || value.trim() === '') return fallback;
@@ -15,10 +17,15 @@ function num(value: string | null, fallback: number): number {
 }
 
 export function Home() {
+  useTitle('Events near you');
   // The URL is the source of truth, so a search can be shared and survives a reload.
   const [params, setParams] = useSearchParams();
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  // A hovered card wins over the last clicked pin, so the two never light up at once.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const activeId = hoveredId ?? selectedId;
 
   const lat = num(params.get('lat'), DEFAULT_CENTER.lat);
   const lng = num(params.get('lng'), DEFAULT_CENTER.lng);
@@ -76,6 +83,12 @@ export function Home() {
     update(changes);
   }
 
+  function selectPin(id: string) {
+    setSelectedId(id);
+    // 'nearest' leaves the page still when the card is already on screen.
+    document.getElementById(cardId(id))?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }
+
   function useMyLocation() {
     if (!navigator.geolocation) {
       setLocationError('Your browser does not support location.');
@@ -100,7 +113,8 @@ export function Home() {
   return (
     <div className="page">
       <h1>Events near you</h1>
-      <div className="page-grid with-sidebar">
+      <SurpriseMe search={{ lat, lng, radiusKm, ...(category ? { category } : {}) }} />
+      <div className="page-grid">
         <SearchFilters
           values={{ radiusKm, category, from, to }}
           onChange={onFilterChange}
@@ -108,19 +122,34 @@ export function Home() {
           locating={locating}
           locationError={locationError}
         />
-        <div className="results-grid">
-          <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} />
-          <div>
+        {/* The map comes first so that it sits above the list on narrow screens. */}
+        <div className="search-results">
+          <div className="search-map">
+            <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} activeId={activeId} onSelect={selectPin} />
+          </div>
+          <div className="search-list">
             {query.isError && (
-              <p className="alert alert-error" role="alert">
-                {errorMessage(query.error)}
-              </p>
+              <ErrorState title="Could not load events" error={query.error} onRetry={() => void query.refetch()} />
             )}
-            {query.isPending && <p className="muted">Loading events…</p>}
+            {query.isPending && <SkeletonCards label="Loading events…" cover />}
             {query.isSuccess && events.length === 0 && (
-              <p className="empty">No upcoming events match these filters. Try a wider radius or different dates.</p>
+              <EmptyState title="No upcoming events match these filters" icon="music">
+                <p>Try a wider radius or different dates.</p>
+                <div className="empty-actions">
+                  {(category || from || to) && (
+                    <button type="button" className="btn btn-secondary" onClick={() => update({ category: '', from: '', to: '' })}>
+                      Clear filters
+                    </button>
+                  )}
+                  {radiusKm < 100 && (
+                    <button type="button" className="btn btn-primary" onClick={() => update({ radiusKm: '100' })}>
+                      Search within 100 km
+                    </button>
+                  )}
+                </div>
+              </EmptyState>
             )}
-            {events.length > 0 && <EventList events={events} />}
+            {events.length > 0 && <EventList events={events} activeId={activeId} onHover={setHoveredId} />}
             {query.hasNextPage && (
               <p style={{ textAlign: 'center', marginTop: 'var(--space-4)' }}>
                 <button

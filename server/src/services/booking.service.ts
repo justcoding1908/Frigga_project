@@ -63,7 +63,8 @@ export async function cancelBooking(eventId: string, userId: string) {
 
   // One update, so a paid booking can't end up cancelled without its refund being recorded.
   const cancelled = await Booking.findOneAndUpdate(
-    { event: event._id, user: userId, status: 'active' },
+    // Someone already let in can't take their money back.
+    { event: event._id, user: userId, status: 'active', checkedInAt: null },
     [
       {
         $set: {
@@ -75,7 +76,11 @@ export async function cancelBooking(eventId: string, userId: string) {
     ],
     { new: true },
   );
-  if (!cancelled) throw notFound('No active booking for this event');
+  if (!cancelled) {
+    const admitted = await Booking.exists({ event: event._id, user: userId, status: 'active', checkedInAt: { $ne: null } });
+    if (admitted) throw conflict("You've already checked in, so this booking can't be cancelled");
+    throw notFound('No active booking for this event');
+  }
 
   const released = await releaseSeat(event._id);
   let refundStatus = cancelled.refundStatus;

@@ -117,6 +117,16 @@ describe('paid tickets', () => {
     expect((await checkout(user)).status).toBe(409);
   });
 
+  it('lists a seat held for payment only to its buyer, until it expires', async () => {
+    await checkout(user);
+    const holds = async (who: TestAccount) => (await who.agent.get('/api/bookings/me')).body.holds;
+
+    expect(await holds(user)).toEqual([{ eventId, amountPaid: 250 }]);
+    expect(await holds(other)).toEqual([]);
+    await expireHolds();
+    expect(await holds(user)).toEqual([]);
+  });
+
   it('rejects a forged signature, a wrong amount and another user', async () => {
     const { orderId } = (await checkout(user)).body.checkout;
     const good = gateway.pay(orderId, 25_000);
@@ -333,5 +343,41 @@ describe('paid tickets', () => {
     vi.spyOn(razorpay, 'isConfigured').mockReturnValue(false);
     expect((await checkout(user)).status).toBe(503);
     expect(await seatsTaken()).toBe(0);
+  });
+});
+
+describe('outside simulated mode', () => {
+  it('has no route for pretending to pay', async () => {
+    const user = await registerAs(app, 'user');
+    const res = await user.agent.post('/api/events/6566f0f0f0f0f0f0f0f0f0f0/checkout/simulate');
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('bookings left over from simulated mode', () => {
+  it('releases a pretend hold and starts a real checkout in its place', async () => {
+    fakeRazorpay();
+    const organizer = await registerAs(app, 'organizer');
+    const user = await registerAs(app, 'user');
+    const { body } = await organizer.agent.post('/api/events').send({
+      title: 'Jazz Night',
+      category: 'music',
+      startsAt: inDays(3),
+      endsAt: inDays(3.1),
+      lat: 23.1815,
+      lng: 79.9864,
+      capacity: 1,
+      price: 250,
+    });
+    const url = `/api/events/${body.event.id}/checkout`;
+    await user.agent.post(url);
+    await Booking.updateOne({ status: 'pending' }, { orderId: 'order_sim_old' });
+
+    const again = await user.agent.post(url);
+    expect(again.status).toBe(201);
+    expect(again.body.checkout.orderId).not.toContain('_sim_');
+    expect((await Event.findById(body.event.id))!.seatsBooked).toBe(1);
+    expect(await Booking.countDocuments({ status: 'pending' })).toBe(1);
+    vi.restoreAllMocks();
   });
 });

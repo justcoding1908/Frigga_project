@@ -1,0 +1,25 @@
+# Render Blueprint for the API. See DEPLOY.md.
+services:
+  - type: web
+    name: nearbuzz-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      # Entered in the dashboard, never stored in the repository.
+      - key: MONGO_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # A demo site: payments are pretend and no money moves.
+      - key: PAYMENTS_MODE
+        value: simulated
+      - key: DEMO_MODE
+        value: 'true'
+      - key: TRUST_PROXY
+        value: '1'

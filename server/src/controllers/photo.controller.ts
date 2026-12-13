@@ -3,6 +3,7 @@ import { Event } from '../models/Event';
 import { EventPhoto, MAX_PHOTOS_PER_EVENT } from '../models/EventPhoto';
 import type { IdParams } from '../schemas/common';
 import type { PhotoParams } from '../schemas/photo';
+import { invalidateSearchCache } from '../services/searchCache';
 import { badRequest, conflict, forbidden, notFound } from '../utils/HttpError';
 import { detectImageType } from '../utils/imageType';
 
@@ -35,6 +36,7 @@ export async function addPhoto(req: Request, res: Response) {
     if (!(await Event.exists({ _id: id }))) throw notFound('Event not found');
     throw conflict(`An event can have at most ${MAX_PHOTOS_PER_EVENT} photos`);
   }
+  invalidateSearchCache();
   res.status(201).json({ event: updated });
 }
 
@@ -50,6 +52,7 @@ export async function removePhoto(req: Request, res: Response) {
   );
   if (!updated) throw notFound('Photo not found');
   await EventPhoto.deleteOne({ _id: photoId, event: id });
+  invalidateSearchCache();
   res.json({ event: updated });
 }
 

@@ -1,5 +1,8 @@
 import type { Request, Response } from 'express';
 import type { FilterQuery } from 'mongoose';
+import { searchFilter } from '../services/eventSearch';
+import { cachedSearch, invalidateSearchCache, normalizeSearch } from '../services/searchCache';
+import { publishSeats } from '../services/liveSeats';
 import { closeBookingsForDeletedEvent } from '../services/payment.service';
 import { Event, type EventAttrs } from '../models/Event';
 import { EventPhoto } from '../models/EventPhoto';
@@ -13,25 +16,17 @@ const ORGANIZER_FIELDS = 'name';
 
 /** GET /events — upcoming events within radiusKm of (lat, lng), nearest first. */
 export async function listEvents(req: Request, res: Response) {
-  const q = req.valid!.query as ListEventsQuery;
+  const q = normalizeSearch(req.valid!.query as ListEventsQuery);
+  const { body, hit } = await cachedSearch(q, () => runSearch(q));
+  res.set('X-Cache', hit ? 'HIT' : 'MISS');
+  res.json(body);
+}
+
+async function runSearch(q: ListEventsQuery) {
   const origin: [number, number] = [q.lng, q.lat];
 
-  const startsAt: { $gte: Date; $lte?: Date } = { $gte: q.from ?? new Date() };
-  if (q.to) startsAt.$lte = q.to;
-
-  const filter: FilterQuery<EventAttrs> = {
-    location: {
-      $near: {
-        $geometry: { type: 'Point', coordinates: origin },
-        $maxDistance: q.radiusKm * 1000,
-      },
-    },
-    startsAt,
-  };
-  if (q.category) filter.category = q.category;
-
   // $near can't be combined with countDocuments, so fetch one extra row to know if there's a next page.
-  const docs = await Event.find(filter)
+  const docs = await Event.find(searchFilter(q))
     .skip((q.page - 1) * q.limit)
     .limit(q.limit + 1)
     .populate('organizer', ORGANIZER_FIELDS);
@@ -42,7 +37,7 @@ export async function listEvents(req: Request, res: Response) {
     distanceKm: Math.round(haversineKm(origin, doc.location.coordinates as [number, number]) * 100) / 100,
   }));
 
-  res.json({ events, page: q.page, limit: q.limit, hasMore });
+  return { events, page: q.page, limit: q.limit, hasMore };
 }
 
 /** GET /events/mine — the organizer's own events, past and upcoming. */
@@ -65,6 +60,7 @@ export async function createEvent(req: Request, res: Response) {
     location: { type: 'Point', coordinates: [lng, lat] },
     organizer: req.user!.id,
   });
+  invalidateSearchCache();
   res.status(201).json({ event });
 }
 
@@ -100,13 +96,18 @@ export async function updateEvent(req: Request, res: Response) {
     if (!current) throw notFound('Event not found');
     throw conflict(`Capacity cannot be lower than seats already booked (${current.seatsBooked})`);
   }
+  invalidateSearchCache();
+  if (fields.capacity !== undefined) publishSeats(updated);
   res.json({ event: updated });
 }
 
 export async function deleteEvent(req: Request, res: Response) {
   const { id } = req.valid!.params as IdParams;
   const event = await findOwnedEvent(id, req.user!.id);
+  // Deleting refunds every ticket, so it closes at the same time as editing and cancelling.
+  if (event.startsAt <= new Date()) throw badRequest('Events that have started cannot be deleted');
   await Event.deleteOne({ _id: event._id });
+  invalidateSearchCache();
   // Money first: a failure in the tidy-up below must not strand paid bookings.
   await closeBookingsForDeletedEvent(event._id);
   await EventPhoto.deleteMany({ event: event._id });

@@ -23,6 +23,8 @@ h3 {
   line-height: var(--leading-tight);
   margin: 0 0 var(--space-3);
   color: var(--neutral-900);
+  font-family: var(--font-display);
+  font-weight: 600;
 }
 h1 { font-size: var(--text-xl); }
 h2 { font-size: var(--text-lg); }

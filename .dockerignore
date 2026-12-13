@@ -1,0 +1,8 @@
+.git
+**/node_modules
+**/dist
+**/coverage
+# Never bake a developer's secrets or local settings into an image.
+**/.env
+**/.env.*
+**/*.log

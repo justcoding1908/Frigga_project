@@ -14,7 +14,7 @@ const eventFields = {
   endsAt: z.coerce.date(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
-  address: z.string().trim().max(200).default(''),
+  address: z.string().trim().max(300).default(''),
   capacity: z.number().int().min(1).max(100_000),
   price: z.number().int().min(0).max(100_000),
 };
@@ -35,7 +35,7 @@ export const updateEventBody = z
     endsAt: eventFields.endsAt,
     lat: eventFields.lat,
     lng: eventFields.lng,
-    address: z.string().trim().max(200),
+    address: z.string().trim().max(300),
     capacity: eventFields.capacity,
     price: eventFields.price,
   })

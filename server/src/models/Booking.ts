@@ -16,6 +16,8 @@ const bookingSchema = new Schema(
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     status: { type: String, enum: BOOKING_STATUSES, required: true, default: 'active' },
     cancelledAt: { type: Date, default: null },
+    // Set when the ticket is scanned at the door.
+    checkedInAt: { type: Date, default: null },
     // Payment fields: only set for paid events. amountPaid is in whole rupees.
     amountPaid: { type: Number, default: 0, min: 0 },
     eventTitle: { type: String },

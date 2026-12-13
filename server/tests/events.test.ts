@@ -82,6 +82,14 @@ describe('events CRUD', () => {
     expect((await request(app).get(`/api/events/${id}`)).status).toBe(404);
   });
 
+  it('will not delete an event that has started', async () => {
+    const { body } = await organizer.agent.post('/api/events').send(validEvent());
+    await Event.updateOne({ _id: body.event.id }, { startsAt: new Date(Date.now() - 60_000) });
+
+    expect((await organizer.agent.delete(`/api/events/${body.event.id}`)).status).toBe(400);
+    expect(await Event.exists({ _id: body.event.id })).toBeTruthy();
+  });
+
   it('rejects an update that makes endsAt before startsAt', async () => {
     const { body } = await organizer.agent.post('/api/events').send(validEvent());
     const res = await organizer.agent.patch(`/api/events/${body.event.id}`).send({ endsAt: inDays(1) });
@@ -110,5 +118,22 @@ describe('events CRUD', () => {
     expect(res.status).toBe(200);
     expect(res.body.events.map((e: { title: string }) => e.title).sort()).toEqual(['Open Mic Night', 'Second']);
     expect((await user.agent.get('/api/events/mine')).status).toBe(403);
+  });
+
+  it('leaves ended events out of search by default', async () => {
+    const hour = 3_600_000;
+    // Created in the future, then moved: the API won't create an event in the past.
+    const create = async (title: string, startsInHours: number, endsInHours: number) => {
+      const { body } = await organizer.agent.post('/api/events').send({ ...validEvent(), title });
+      const times = { startsAt: new Date(Date.now() + startsInHours * hour), endsAt: new Date(Date.now() + endsInHours * hour) };
+      await Event.updateOne({ _id: body.event.id }, times);
+    };
+    await create('Ended', -3, -1);
+    await create('In progress', -1, 1);
+    await create('Upcoming', 24, 26);
+
+    const res = await request(app).get('/api/events').query({ lat: 18.7546, lng: 73.4062 });
+    // An event already under way is left out too: it can no longer be booked.
+    expect(res.body.events.map((e: { title: string }) => e.title)).toEqual(['Upcoming']);
   });
 });

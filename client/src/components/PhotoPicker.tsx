@@ -1,16 +1,11 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { photoUrl } from '../api/events';
+import { useObjectUrl } from '../hooks/useObjectUrl';
 import { checkPhotos, MAX_PHOTOS, PHOTO_TYPES, type PhotoChanges } from '../lib/photos';
 
 /** A preview of a file that hasn't been uploaded yet. */
 function FilePreview({ file }: { file: File }) {
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    if (typeof URL.createObjectURL !== 'function') return;
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const src = useObjectUrl(file);
   return <img src={src} alt={file.name} />;
 }
 

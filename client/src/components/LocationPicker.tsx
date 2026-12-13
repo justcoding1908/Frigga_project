@@ -1,4 +1,5 @@
-import { MapContainer, Marker, TileLayer, useMapEvents } from 'react-leaflet';
+import { useEffect, useRef } from 'react';
+import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { DEFAULT_CENTER } from '../config';
 import '../lib/leafletIcons';
 
@@ -25,6 +26,31 @@ function ClickToPlace({ onChange }: { onChange: Props['onChange'] }) {
   return null;
 }
 
+/**
+ * With no pin yet, moves to where the organizer is, if the browser will say. The default city
+ * stays otherwise. A pin dropped while waiting is never moved away from.
+ */
+function CentreOnOrganizer({ hasPin }: { hasPin: boolean }) {
+  const map = useMap();
+  const pinned = useRef(hasPin);
+  pinned.current = hasPin;
+  useEffect(() => {
+    if (pinned.current || !navigator.geolocation) return;
+    let gone = false;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (!gone && !pinned.current) map.setView([coords.latitude, coords.longitude], 12);
+      },
+      () => {},
+      { timeout: 8000 },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [map]);
+  return null;
+}
+
 /** Click the map to drop the pin, click again or drag to move it. */
 export function LocationPicker({ value, onChange, disabled = false }: Props) {
   const center = value ?? DEFAULT_CENTER;
@@ -35,6 +61,7 @@ export function LocationPicker({ value, onChange, disabled = false }: Props) {
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {!disabled && <ClickToPlace onChange={onChange} />}
+      {!disabled && <CentreOnOrganizer hasPin={!!value} />}
       {value && (
         <Marker
           position={[value.lat, value.lng]}

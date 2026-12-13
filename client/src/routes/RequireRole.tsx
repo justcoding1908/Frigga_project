@@ -11,7 +11,7 @@ export function RequireRole({ role }: { role: Role }) {
         <div className="alert alert-error" role="alert">
           This page is for {role === 'organizer' ? 'organizers' : 'attendees'} only.
         </div>
-        <Link to="/">Back to events</Link>
+        <Link to="/events">Back to events</Link>
       </div>
     );
   }
