@@ -1,11 +1,13 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { connectDb, disconnectDb } from './db/connect';
+import { ensureEventIndexes } from './db/indexes';
 import { closeLiveStreams } from './services/liveSeats';
 import { sweepPayments } from './services/payment.service';
 
 async function main() {
   await connectDb(env.MONGO_URI);
+  await ensureEventIndexes();
   const app = createApp();
   const server = app.listen(env.PORT, () => {
     console.log(`NearBuzz API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);

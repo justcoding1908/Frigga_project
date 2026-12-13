@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type { FilterQuery } from 'mongoose';
+import { searchFilter } from '../services/eventSearch';
 import { publishSeats } from '../services/liveSeats';
 import { closeBookingsForDeletedEvent } from '../services/payment.service';
 import { Event, type EventAttrs } from '../models/Event';
@@ -17,22 +18,8 @@ export async function listEvents(req: Request, res: Response) {
   const q = req.valid!.query as ListEventsQuery;
   const origin: [number, number] = [q.lng, q.lat];
 
-  const startsAt: { $gte: Date; $lte?: Date } = { $gte: q.from ?? new Date() };
-  if (q.to) startsAt.$lte = q.to;
-
-  const filter: FilterQuery<EventAttrs> = {
-    location: {
-      $near: {
-        $geometry: { type: 'Point', coordinates: origin },
-        $maxDistance: q.radiusKm * 1000,
-      },
-    },
-    startsAt,
-  };
-  if (q.category) filter.category = q.category;
-
   // $near can't be combined with countDocuments, so fetch one extra row to know if there's a next page.
-  const docs = await Event.find(filter)
+  const docs = await Event.find(searchFilter(q))
     .skip((q.page - 1) * q.limit)
     .limit(q.limit + 1)
     .populate('organizer', ORGANIZER_FIELDS);

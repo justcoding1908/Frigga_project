@@ -74,7 +74,8 @@ eventSchema.pre('validate', function (next) {
   next();
 });
 
-eventSchema.index({ location: '2dsphere' });
+// Location first (the search is always "near here"), so category and date narrow it inside the index.
+eventSchema.index({ location: '2dsphere', category: 1, startsAt: 1 });
 eventSchema.index({ category: 1, startsAt: 1 });
 
 export type EventAttrs = InferSchemaType<typeof eventSchema>;
