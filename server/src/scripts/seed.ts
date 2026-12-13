@@ -1,13 +1,15 @@
 import { env } from '../config/env';
 import { connectDb, disconnectDb } from '../db/connect';
-import { SEED_ACCOUNTS, SEED_CENTER, SEED_PASSWORD, SEED_RADIUS_KM, seedDatabase } from './seedData';
+import { SEED_ACCOUNTS, SEED_CENTER, SEED_PASSWORD, SEED_RADIUS_KM, isEmptyDatabase, seedDatabase } from './seedData';
 
 async function main() {
   if (env.NODE_ENV === 'production') {
     throw new Error('Refusing to seed: NODE_ENV is production. The seed wipes users, events and bookings.');
   }
   const isLocal = /^mongodb:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(env.MONGO_URI);
-  if (!isLocal && !process.argv.includes('--force')) {
+  // With --if-empty nothing can be lost, so it is allowed on any database.
+  const onlyIfEmpty = process.argv.includes('--if-empty');
+  if (!isLocal && !onlyIfEmpty && !process.argv.includes('--force')) {
     throw new Error(
       'Refusing to seed a non-local MONGO_URI: the seed wipes users, events and bookings.\n' +
         'If this is a disposable dev database, run: npm run seed -- --force',
@@ -15,6 +17,10 @@ async function main() {
   }
 
   await connectDb(env.MONGO_URI);
+  if (onlyIfEmpty && !(await isEmptyDatabase())) {
+    console.log('The database already has data, so nothing was seeded.');
+    return;
+  }
   console.log(`Seeding ${env.MONGO_URI.replace(/\/\/[^@]*@/, '//***@')} …`);
 
   const { users, events, bookings } = await seedDatabase();

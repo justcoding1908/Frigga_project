@@ -21,6 +21,8 @@ const envSchema = z
       z.string().startsWith('rzp_test_', 'Only Razorpay test keys (rzp_test_…) are allowed').optional(),
     ),
     RAZORPAY_KEY_SECRET: z.preprocess((v) => v || undefined, z.string().optional()),
+    // How many reverse proxies are in front; 0 means visitors connect directly.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     // 'simulated' is a pretend gateway for development: no account, no money.
     PAYMENTS_MODE: z.preprocess((v) => v || undefined, z.enum(['razorpay', 'simulated']).default('razorpay')),
   })

@@ -226,6 +226,11 @@ export function seedPhotoFiles(category: Category, i: number): string[] {
 }
 
 /** Wipes users, events, photos, messages and bookings, then inserts the demo data. Assumes mongoose is connected. */
+/** True when there are no accounts and no events, so seeding would destroy nothing. */
+export async function isEmptyDatabase() {
+  return !(await User.exists({})) && !(await Event.exists({}));
+}
+
 export async function seedDatabase(now = new Date()) {
   await Promise.all([
     Booking.deleteMany({}),

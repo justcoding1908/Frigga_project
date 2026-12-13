@@ -16,8 +16,9 @@ export function createApp({ log = logger }: { log?: Logger } = {}): Express {
   app.disable('x-powered-by');
   // First, so that refused requests are logged too.
   app.use(requestLogger(log));
-  // Not trusting X-Forwarded-For by default: otherwise clients could spoof their IP and dodge
-  // the auth rate limit. When deploying behind a reverse proxy, set 'trust proxy' to its hop count.
+  // X-Forwarded-For is ignored unless TRUST_PROXY says there is a proxy: otherwise clients could
+  // spoof their IP and dodge the auth rate limit.
+  if (env.TRUST_PROXY > 0) app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(
     cors({
