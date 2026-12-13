@@ -385,3 +385,9 @@
 /* Demo accounts on the login page. */
 .demo-login { display: grid; gap: var(--space-2); max-width: 400px; margin: var(--space-4) 0; padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .demo-login p { margin: 0; }
+
+/* Organizer dashboard totals. */
+.summary { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); margin: 0 0 var(--space-4); }
+.summary-item { display: flex; flex-direction: column-reverse; gap: var(--space-1); text-align: center; }
+.summary-item dt { font-size: var(--text-sm); color: var(--text-muted); }
+.summary-item dd { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; color: var(--color-primary); }

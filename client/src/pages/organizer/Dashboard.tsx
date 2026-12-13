@@ -18,6 +18,31 @@ export function splitEvents(events: EventItem[], now = Date.now()) {
   };
 }
 
+/** Totals across every event, past and upcoming. Each event counts equally towards the fill rate. */
+export function summarize(events: EventItem[]) {
+  const bookings = events.reduce((sum, e) => sum + e.seatsBooked, 0);
+  const fill = events.reduce((sum, e) => sum + (e.capacity > 0 ? e.seatsBooked / e.capacity : 0), 0);
+  return { events: events.length, bookings, fillPercent: events.length ? Math.round((fill / events.length) * 100) : 0 };
+}
+
+function Summary({ events }: { events: EventItem[] }) {
+  const totals = summarize(events);
+  return (
+    <dl className="summary">
+      {[
+        ['Total events', totals.events],
+        ['Total bookings', totals.bookings],
+        ['Average fill rate', `${totals.fillPercent}%`],
+      ].map(([label, value]) => (
+        <div key={label} className="card summary-item">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function ManagedEvent({ event, started }: { event: EventItem; started: boolean }) {
   const remove = useDeleteEvent();
 
@@ -31,6 +56,7 @@ function ManagedEvent({ event, started }: { event: EventItem; started: boolean }
       <span className="meta">
         {event.seatsBooked} of {event.capacity} seats booked
       </span>
+      <progress className="seat-bar" max={event.capacity} value={event.seatsBooked} aria-label={`Seats booked for ${event.title}`} />
       <span className="meta">{formatPrice(event.price)}</span>
       <div className="card-actions">
         <Link className="btn btn-secondary btn-sm" to={`/organizer/events/${event.id}/edit`}>
@@ -95,6 +121,7 @@ export function Dashboard() {
           </Link>
         </EmptyState>
       )}
+      {data && data.length > 0 && <Summary events={data} />}
       <Section title="Upcoming" events={upcoming} started={false} />
       <Section title="Past" events={past} started />
     </div>
