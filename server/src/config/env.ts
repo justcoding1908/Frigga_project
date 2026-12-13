@@ -25,9 +25,11 @@ const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     // 'simulated' is a pretend gateway for development: no account, no money.
     PAYMENTS_MODE: z.preprocess((v) => v || undefined, z.enum(['razorpay', 'simulated']).default('razorpay')),
+    // For a public demo only: lets simulated payments run in production, so tickets cost nothing.
+    DEMO_MODE: z.preprocess((v) => v === 'true', z.boolean()),
   })
-  .refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENTS_MODE === 'simulated'), {
-    message: 'Simulated payments would give away paid tickets, so they are not allowed in production',
+  .refine((e) => !(e.NODE_ENV === 'production' && e.PAYMENTS_MODE === 'simulated' && !e.DEMO_MODE), {
+    message: 'Simulated payments would give away paid tickets, so they are not allowed in production (set DEMO_MODE=true for a demo site)',
     path: ['PAYMENTS_MODE'],
   });
 

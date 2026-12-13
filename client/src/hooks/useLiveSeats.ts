@@ -20,12 +20,18 @@ function apply(client: QueryClient, { eventId, seatsBooked, seatsLeft }: SeatUpd
   client.setQueryData<EventItem[]>(queryKeys.myEvents, (events) => events?.map(patch));
 }
 
+/**
+ * Normally the API's own address. A host that passes /api on to another server may cut long
+ * connections, so VITE_LIVE_URL can point the stream straight at that server.
+ */
+export const liveSeatsUrl = () => `${import.meta.env.VITE_LIVE_URL || api.defaults.baseURL}/live/seats`;
+
 /** Keeps seat counts current while the app is open. */
 export function useLiveSeats() {
   const client = useQueryClient();
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const source = new EventSource(`${api.defaults.baseURL}/live/seats`);
+    const source = new EventSource(liveSeatsUrl());
     let dropped = false;
     source.onmessage = (message) => apply(client, JSON.parse(message.data as string) as SeatUpdate);
     source.onerror = () => (dropped = true);
