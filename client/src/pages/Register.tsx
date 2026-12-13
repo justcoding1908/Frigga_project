@@ -9,7 +9,9 @@ export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' as Role });
+  // The landing page's organizer button preselects the account type.
+  const role: Role = params.get('role') === 'organizer' ? 'organizer' : 'user';
+  const [form, setForm] = useState({ name: '', email: '', password: '', role });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

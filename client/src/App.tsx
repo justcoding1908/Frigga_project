@@ -9,6 +9,7 @@ import { Dashboard } from './pages/organizer/Dashboard';
 import { EventCreate } from './pages/organizer/EventCreate';
 import { EventEdit } from './pages/organizer/EventEdit';
 import { Register } from './pages/Register';
+import { Welcome } from './pages/Welcome';
 import { GuestOnly } from './routes/GuestOnly';
 import { RequireAuth } from './routes/RequireAuth';
 import { RequireRole } from './routes/RequireRole';
@@ -17,7 +18,8 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Welcome />} />
+        <Route path="/events" element={<Home />} />
         <Route element={<GuestOnly />}>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />

@@ -4,6 +4,7 @@ import { errorMessage } from '../api/client';
 import * as eventsApi from '../api/events';
 import * as messagesApi from '../api/messages';
 import type { EventInput, EventSearch, User } from '../api/types';
+import { celebrate } from '../lib/confetti';
 import type { PhotoChanges } from '../lib/photos';
 import { openCheckout } from '../lib/razorpay';
 import { openSimulatedCheckout } from '../lib/simulatedCheckout';
@@ -102,7 +103,11 @@ function useInvalidateAll() {
 
 export function useBookSeat() {
   const invalidate = useInvalidateAll();
-  return useMutation({ mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId), onSettled: invalidate });
+  return useMutation({
+    mutationFn: (eventId: string) => bookingsApi.bookSeat(eventId),
+    onSuccess: celebrate,
+    onSettled: invalidate,
+  });
 }
 
 export function useHolds(enabled = true) {
@@ -136,7 +141,10 @@ export function useBuyTicket() {
         await bookingsApi.abandonCheckout(eventId);
         throw err;
       }
-      if (!proof) return bookingsApi.abandonCheckout(eventId);
+      if (!proof) {
+        await bookingsApi.abandonCheckout(eventId);
+        return false;
+      }
       try {
         await bookingsApi.confirmCheckout(eventId, proof);
       } catch (err) {
@@ -144,6 +152,10 @@ export function useBuyTicket() {
           `${errorMessage(err)}. If you were charged, your booking will be confirmed or refunded automatically.`,
         );
       }
+      return true;
+    },
+    onSuccess: (booked) => {
+      if (booked) celebrate();
     },
     onSettled: invalidate,
   });

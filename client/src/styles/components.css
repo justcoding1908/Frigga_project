@@ -7,7 +7,7 @@
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-4);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -21,12 +21,14 @@
 .btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
 .btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); color: var(--color-on-primary); }
 .btn-primary:active:not(:disabled) { background: var(--color-primary-active); }
+/* Decorative arrow; the empty text after the slash keeps it out of the button's spoken name. */
+.btn-primary:not(.is-loading)::after { content: '→'; content: '→' / ''; }
 
-.btn-secondary { background: var(--surface); color: var(--neutral-800); border-color: var(--neutral-300); }
-.btn-secondary:hover:not(:disabled) { background: var(--neutral-100); color: var(--neutral-900); }
+.btn-secondary { background: var(--surface); color: var(--color-primary); border-color: var(--color-primary); }
+.btn-secondary:hover:not(:disabled) { background: var(--candy-strawberry); color: var(--color-primary); }
 
 .btn-danger { background: var(--surface); color: var(--color-danger); border-color: var(--color-danger); }
-.btn-danger:hover:not(:disabled) { background: var(--color-danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: var(--color-danger); color: var(--color-on-primary); }
 
 .btn-ghost { background: transparent; color: var(--neutral-700); }
 .btn-ghost:hover:not(:disabled) { background: var(--neutral-100); }
@@ -76,9 +78,10 @@
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
+  border: 1px solid var(--color-primary);
   font-weight: 600;
   text-transform: capitalize;
-  color: #fff;
+  color: var(--color-primary);
   background: var(--cat-other);
 }
 .badge-music { background: var(--cat-music); }
@@ -127,17 +130,34 @@
 .alert-info { background: var(--color-primary-soft); color: var(--color-primary-active); }
 
 /* Nav */
-.nav { position: sticky; top: 0; z-index: 1000; background: var(--surface); border-bottom: 1px solid var(--border); }
+.nav { position: sticky; top: 0; z-index: 1000; background: var(--candy-strawberry); }
+/* Candy stripes along the top, and a scalloped awning edge underneath. */
+.nav::before {
+  content: '';
+  display: block;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, var(--color-primary) 0 12px, var(--candy-bubblegum) 12px 24px);
+}
+.nav::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: radial-gradient(circle at 8px 0, var(--candy-strawberry) 8px, transparent 8.5px) 0 0 / 16px 8px repeat-x;
+  pointer-events: none;
+}
 .nav-inner {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   max-width: var(--content-width);
-  min-height: var(--nav-height);
+  min-height: calc(var(--nav-height) - 8px);
   margin: 0 auto;
   padding: 0 var(--space-4);
 }
-.brand { font-weight: 800; font-size: var(--text-lg); text-decoration: none; color: var(--color-primary); margin-right: auto; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 1.75rem; text-decoration: none; color: var(--color-primary); margin-right: auto; }
 .nav-links { display: flex; align-items: center; gap: var(--space-2); }
 .nav-links a:not(.btn) {
   display: inline-flex;
@@ -147,17 +167,19 @@
   color: var(--neutral-700);
   text-decoration: none;
   font-weight: 500;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
 }
 .nav-links a:not(.btn):hover,
-.nav-links a[aria-current='page']:not(.btn) { background: var(--color-primary-soft); color: var(--color-primary-active); }
+.nav-links a[aria-current='page']:not(.btn) { background: var(--surface); color: var(--color-primary-active); }
 .nav-user { font-size: var(--text-sm); color: var(--text-muted); }
 .nav-toggle { display: none; }
 
 /* Map and misc */
-.map { height: 360px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border); z-index: 0; }
+.map { height: 360px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--color-primary); z-index: 0; }
+.map.leaflet-container { font-family: var(--font-sans); }
+.map .leaflet-overlay-pane path.leaflet-interactive { stroke: var(--color-primary); fill: var(--candy-bubblegum); }
 .event-grid { display: grid; gap: var(--space-4); grid-template-columns: 1fr; list-style: none; padding: 0; margin: 0; }
-.map-marker { background: var(--cat-other); border: 3px solid var(--surface); border-radius: 50%; box-shadow: var(--shadow-md); }
+.map-marker { background: var(--cat-other); border: 3px solid var(--color-primary); border-radius: 50%; box-shadow: var(--shadow-md); }
 .map-marker-music { background: var(--cat-music); }
 .map-marker-sports { background: var(--cat-sports); }
 .map-marker-food { background: var(--cat-food); }
@@ -178,7 +200,7 @@
   flex: none;
   min-height: var(--tap-target);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
@@ -202,7 +224,7 @@
 .booking-area { display: grid; gap: var(--space-2); justify-items: start; }
 
 /* Prices and refunds */
-.price { font-weight: 700; color: var(--neutral-900); }
+.price { font-family: var(--font-display); font-weight: 600; font-size: var(--text-lg); color: var(--neutral-900); }
 .refund-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .refund-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); }
 
@@ -254,8 +276,8 @@
 
 /* Photos */
 .event-cover { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
-.event-cover-empty { display: grid; place-items: center; color: #fff; }
-/* "other" has no badge rule of its own; without this its placeholder would be white on white. */
+.event-cover-empty { display: grid; place-items: center; color: var(--color-primary); }
+/* "other" has no badge rule of its own; without this its placeholder would have no colour. */
 .event-cover-empty.badge-other { background: var(--cat-other); }
 .category-icon { width: 30%; max-width: 72px; height: auto; aspect-ratio: 1; }
 .gallery { display: grid; gap: var(--space-2); min-width: 0; }
@@ -283,7 +305,7 @@
 }
 
 /* Simulated payment window. Above the nav and the map. */
-.sim-overlay { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: var(--space-4); background: rgb(17 24 39 / 60%); }
+.sim-overlay { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: var(--space-4); background: rgb(77 12 24 / 65%); }
 .sim-dialog { display: grid; gap: var(--space-3); width: 100%; max-width: 360px; box-shadow: var(--shadow-lg); }
 .sim-dialog h2,
 .sim-dialog p { margin: 0; }

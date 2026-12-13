@@ -52,7 +52,12 @@ function mockApi(bookings: MyBooking[] = []) {
 
 const bookButton = () => screen.findByRole('button', { name: 'Book a Seat · ₹250' });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.querySelectorAll('.confetti').forEach((layer) => layer.remove());
+});
+
+const confetti = () => document.querySelector('.confetti');
 
 describe('paying for a ticket', () => {
   it('holds a seat, opens the payment window and confirms', async () => {
@@ -67,6 +72,7 @@ describe('paying for a ticket', () => {
     expect(open).toHaveBeenCalledWith(checkout, expect.objectContaining({ description: 'Jazz Night' }));
     expect(api.free).not.toHaveBeenCalled();
     expect(api.abandon).not.toHaveBeenCalled();
+    await waitFor(() => expect(confetti()).not.toBeNull());
   });
 
   it('gives the seat back when the window is closed', async () => {
@@ -78,6 +84,8 @@ describe('paying for a ticket', () => {
     await user.click(await bookButton());
 
     await waitFor(() => expect(api.abandon).toHaveBeenCalledWith('e1'));
+    await bookButton();
+    expect(confetti()).toBeNull();
     expect(api.confirm).not.toHaveBeenCalled();
   });
 

@@ -31,7 +31,7 @@ export function Layout() {
             {open ? 'Close menu' : 'Menu'}
           </button>
           <nav id="nav-links" className={`nav-links${open ? ' is-open' : ''}`} aria-label="Main">
-            <NavLink to="/" end>
+            <NavLink to="/events" end>
               Events
             </NavLink>
             {!loading && user && <NavLink to="/bookings">My Bookings</NavLink>}

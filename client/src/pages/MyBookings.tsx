@@ -101,7 +101,7 @@ export function MyBookings() {
       {isPending && <p className="muted">Loading…</p>}
       {data && data.length === 0 && (
         <p className="empty">
-          You have no bookings yet. <Link to="/">Find an event</Link>
+          You have no bookings yet. <Link to="/events">Find an event</Link>
         </p>
       )}
       {data && data.length > 0 && (
