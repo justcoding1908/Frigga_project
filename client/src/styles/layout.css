@@ -6,6 +6,7 @@
 
 /* minmax(0, …) lets columns shrink below their content, so long words can't cause sideways scrolling. */
 .page-grid { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+.search-results { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
 .page h1,
 .card { overflow-wrap: anywhere; }
 
@@ -26,11 +27,11 @@
   .map { height: 420px; }
 }
 
-/* Desktop: filters in a sidebar, map and cards side by side. */
+/* Desktop: filters across the top; cards two across, with the map staying in view beside them. */
 @media (min-width: 1024px) {
-  .page-grid.with-sidebar { grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
-  .results-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
-  /* Half the results column is too narrow for two cards until the screen is wider. */
-  .results-grid .event-grid { grid-template-columns: minmax(0, 1fr); }
-  .results-grid .map { position: sticky; top: calc(var(--nav-height) + var(--space-4)); height: 560px; }
+  .search-results { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); align-items: start; }
+  .search-list { grid-column: 1; grid-row: 1; }
+  .search-map { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--nav-height) + var(--space-4)); }
+  .search-map .map { height: calc(100vh - var(--nav-height) - 2 * var(--space-4)); min-height: 420px; }
+  .filters-panel { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
 }

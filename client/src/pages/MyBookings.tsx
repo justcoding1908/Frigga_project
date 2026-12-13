@@ -27,7 +27,6 @@ function BookingCard({ booking }: { booking: MyBooking }) {
         <Link to={`/events/${event.id}`}>{event.title}</Link>
       </h3>
       <span className="meta">{formatDateTime(event.startsAt)}</span>
-      {event.address && <span className="meta">{event.address}</span>}
       {!!booking.amountPaid && <span className="meta">Paid {formatPrice(booking.amountPaid)}</span>}
       <div className="booking-area">
         {started ? (

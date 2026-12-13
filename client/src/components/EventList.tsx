@@ -30,12 +30,11 @@ export function EventCard({ event }: { event: EventItem }) {
         <Link to={`/events/${event.id}`}>{event.title}</Link>
       </h3>
       <span className="meta">{formatDateTime(event.startsAt)}</span>
-      {event.address && <span className="meta">{event.address}</span>}
-      <span className="price">{formatPrice(event.price)}</span>
-      <span className="meta">
-        {event.distanceKm !== undefined && <>{event.distanceKm} km away · </>}
+      {event.distanceKm !== undefined && <span className="meta">{event.distanceKm} km away</span>}
+      <div className="event-card-foot">
+        <span className="price">{formatPrice(event.price)}</span>
         <SeatsLabel seatsLeft={event.seatsLeft} />
-      </span>
+      </div>
     </li>
   );
 }

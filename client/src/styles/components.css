@@ -67,6 +67,7 @@
 /* Stretch the title link so the whole card is clickable and focusable. */
 .event-card h3 a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-md); }
 .event-card .meta { font-size: var(--text-sm); color: var(--text-muted); }
+.event-card-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-top: auto; }
 
 /* Badges */
 .badge {
@@ -92,7 +93,7 @@
 
 .seats { font-size: var(--text-sm); font-weight: 600; color: var(--color-success); }
 .seats-low { color: var(--color-warning); }
-.seats-none { color: var(--text-muted); font-weight: 500; }
+.seats-none { color: var(--color-danger); }
 
 /* Forms */
 .field { display: grid; gap: var(--space-1); }

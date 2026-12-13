@@ -100,7 +100,7 @@ export function Home() {
   return (
     <div className="page">
       <h1>Events near you</h1>
-      <div className="page-grid with-sidebar">
+      <div className="page-grid">
         <SearchFilters
           values={{ radiusKm, category, from, to }}
           onChange={onFilterChange}
@@ -108,9 +108,12 @@ export function Home() {
           locating={locating}
           locationError={locationError}
         />
-        <div className="results-grid">
-          <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} />
-          <div>
+        {/* The map comes first so that it sits above the list on narrow screens. */}
+        <div className="search-results">
+          <div className="search-map">
+            <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} />
+          </div>
+          <div className="search-list">
             {query.isError && (
               <p className="alert alert-error" role="alert">
                 {errorMessage(query.error)}

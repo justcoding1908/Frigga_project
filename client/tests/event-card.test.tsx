@@ -40,3 +40,24 @@ describe('event card cover', () => {
     expect(new Set(drawings).size).toBe(CATEGORIES.length);
   });
 });
+
+describe('event card details', () => {
+  it('shows one distance line and no address', () => {
+    const container = card(event({ address: '2.2 km from Jabalpur centre', distanceKm: 2.2, price: 99 }));
+    expect(container).toHaveTextContent('2.2 km away');
+    expect(container).not.toHaveTextContent('Jabalpur centre');
+    expect(container).toHaveTextContent('₹99');
+  });
+
+  it.each([
+    [20, '20 seats left', 'seats'],
+    [5, '5 seats left', 'seats seats-low'],
+    [1, '1 seat left', 'seats seats-low'],
+    [0, 'No seats left', 'seats seats-none'],
+  ])('marks %i seats', (seatsLeft, text, className) => {
+    const container = card(event({ seatsLeft }));
+    const label = container.querySelector('.seats')!;
+    expect(label).toHaveTextContent(text);
+    expect(label.className).toBe(className);
+  });
+});
