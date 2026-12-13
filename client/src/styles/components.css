@@ -438,3 +438,46 @@
 .surprise-reel { display: grid; place-items: center; min-height: 140px; padding: var(--space-4); overflow: hidden; border-block: 3px solid var(--color-primary); background: var(--candy-strawberry); font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; color: var(--color-primary); }
 .surprise-reel span { animation: reel-in 0.12s ease-out; }
 @keyframes reel-in { from { transform: translateY(-60%); opacity: 0; } }
+
+/* The "Surprise me" banner and its wheel. */
+.surprise-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  background: var(--candy-violet);
+  color: var(--color-primary);
+  font: inherit;
+  text-align: left;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.surprise-banner:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.surprise-banner:hover .wheel-disc { animation-duration: 1.5s; }
+.surprise-text { display: grid; flex: 1; min-width: 0; gap: var(--space-1); }
+.surprise-title { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; line-height: var(--leading-tight); }
+.surprise-cta { flex: none; padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--color-primary); color: var(--color-on-primary); font-weight: 700; }
+.wheel { position: relative; display: grid; flex: none; place-items: center; width: 88px; height: 88px; }
+.wheel::before { content: ''; position: absolute; top: -6px; z-index: 1; border: 9px solid transparent; border-top: 16px solid var(--color-primary); border-bottom: 0; }
+.wheel-disc {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--color-primary);
+  border-radius: 50%;
+  background: conic-gradient(var(--candy-bubblegum) 0 45deg, var(--neutral-50) 0 90deg, var(--candy-lime) 0 135deg, var(--neutral-50) 0 180deg, var(--candy-peach) 0 225deg, var(--neutral-50) 0 270deg, var(--candy-strawberry) 0 315deg, var(--neutral-50) 0);
+  animation: wheel-turn 9s linear infinite;
+}
+.wheel-hub { position: relative; display: grid; place-items: center; width: 34%; aspect-ratio: 1; border: 3px solid var(--color-primary); border-radius: 50%; background: var(--surface); font-family: var(--font-display); font-weight: 700; }
+.surprise .wheel { width: 180px; height: 180px; margin: var(--space-2) auto 0; }
+/* Fast, then slowing to a stop as the names do. */
+.wheel-spinning .wheel-disc { animation: wheel-turn-fast 2s cubic-bezier(0.15, 0.55, 0.25, 1) forwards; }
+@keyframes wheel-turn { to { transform: rotate(360deg); } }
+@keyframes wheel-turn-fast { to { transform: rotate(1980deg); } }
+@media (max-width: 639px) {
+  .surprise-banner { flex-wrap: wrap; justify-content: center; text-align: center; padding: var(--space-4); }
+  .surprise-text { flex-basis: 100%; }
+}
+.surprise-reel { min-height: 90px; }

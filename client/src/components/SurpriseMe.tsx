@@ -44,6 +44,14 @@ async function candidates(search: Props['search'], now = new Date()) {
 
 const pickOne = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)]!;
 
+/** A candy wheel with a pointer at the top. Purely decoration. */
+const Wheel = ({ spinning = false }: { spinning?: boolean }) => (
+  <span className={`wheel${spinning ? ' wheel-spinning' : ''}`} aria-hidden="true">
+    <span className="wheel-disc" />
+    <span className="wheel-hub">?</span>
+  </span>
+);
+
 /** For people who can't decide: spins through nearby events and lands on one. */
 export function SurpriseMe({ search }: Props) {
   const [state, setState] = useState<State>({ step: 'closed' });
@@ -115,12 +123,31 @@ export function SurpriseMe({ search }: Props) {
 
   return (
     <>
-      <button ref={opener} type="button" className="btn btn-primary" onClick={() => void spin()}>
-        Surprise me
+      {/* The whole banner is the button, so there is no small target to hunt for. */}
+      <button
+        ref={opener}
+        type="button"
+        className="surprise-banner"
+        aria-labelledby="surprise-title"
+        aria-describedby="surprise-hint"
+        onClick={() => void spin()}
+      >
+        <Wheel />
+        <span className="surprise-text">
+          <span className="surprise-title" id="surprise-title">
+            Surprise me
+          </span>
+          <span id="surprise-hint">Can't decide? Spin the wheel and we'll pick an event near you.</span>
+        </span>
+        <span className="surprise-cta" aria-hidden="true">
+          Spin it →
+        </span>
       </button>
       {open && (
         <div className="surprise-overlay" onClick={(e) => e.target === e.currentTarget && close()}>
           <div ref={dialog} className="card surprise" role="dialog" aria-modal="true" aria-label="Surprise me" tabIndex={-1}>
+            {/* One wheel across both steps, so it doesn't restart when the answer arrives. */}
+            {(state.step === 'loading' || state.step === 'spinning') && <Wheel spinning />}
             {state.step === 'loading' && <p role="status">Looking around…</p>}
             {state.step === 'spinning' && (
               <div className="surprise-reel" aria-hidden="true">

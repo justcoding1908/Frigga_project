@@ -112,10 +112,8 @@ export function Home() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1>Events near you</h1>
-        <SurpriseMe search={{ lat, lng, radiusKm, ...(category ? { category } : {}) }} />
-      </div>
+      <h1>Events near you</h1>
+      <SurpriseMe search={{ lat, lng, radiusKm, ...(category ? { category } : {}) }} />
       <div className="page-grid">
         <SearchFilters
           values={{ radiusKm, category, from, to }}
