@@ -64,6 +64,9 @@
 }
 .event-card:hover,
 .event-card:focus-within { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+/* Matches the enlarged pin on the map. */
+.event-card.is-active { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--candy-bubblegum); }
+.event-card { scroll-margin: calc(var(--nav-height) + var(--space-4)) 0 var(--space-4); }
 .event-card h3 { margin: 0; }
 .event-card h3 a { color: var(--neutral-900); text-decoration: none; }
 /* Stretch the title link so the whole card is clickable and focusable. */
@@ -189,6 +192,7 @@
 .map-marker-community { background: var(--cat-community); }
 .map-marker-education { background: var(--cat-education); }
 .map-marker-market { background: var(--cat-market); }
+.map-marker.is-active { box-shadow: 0 0 0 4px var(--candy-bubblegum); }
 .empty { text-align: center; padding: var(--space-6) var(--space-4); color: var(--text-muted); }
 
 /* Search filters */

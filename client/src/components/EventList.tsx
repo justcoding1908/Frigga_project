@@ -14,10 +14,26 @@ export function SeatsLabel({ seatsLeft }: { seatsLeft: number }) {
   );
 }
 
-export function EventCard({ event }: { event: EventItem }) {
+interface CardProps {
+  event: EventItem;
+  active?: boolean;
+  /** Called with the event's id while the card is hovered or focused, then with null. */
+  onHover?: (id: string | null) => void;
+}
+
+export const cardId = (eventId: string) => `event-card-${eventId}`;
+
+export function EventCard({ event, active, onHover }: CardProps) {
   const cover = event.photoIds?.[0];
   return (
-    <li className="card event-card">
+    <li
+      id={cardId(event.id)}
+      className={`card event-card${active ? ' is-active' : ''}`}
+      onMouseEnter={() => onHover?.(event.id)}
+      onMouseLeave={() => onHover?.(null)}
+      onFocus={() => onHover?.(event.id)}
+      onBlur={() => onHover?.(null)}
+    >
       {cover ? (
         <img className="event-cover" src={photoUrl(event.id, cover)} alt="" loading="lazy" />
       ) : (
@@ -39,11 +55,11 @@ export function EventCard({ event }: { event: EventItem }) {
   );
 }
 
-export function EventList({ events }: { events: EventItem[] }) {
+export function EventList({ events, activeId, onHover }: { events: EventItem[] } & Pick<CardProps, 'onHover'> & { activeId?: string | null }) {
   return (
     <ul className="event-grid">
       {events.map((e) => (
-        <EventCard key={e.id} event={e} />
+        <EventCard key={e.id} event={e} active={e.id === activeId} onHover={onHover} />
       ))}
     </ul>
   );

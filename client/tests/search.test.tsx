@@ -122,6 +122,27 @@ describe('Search page', () => {
     await waitFor(() => expect(screen.getByTestId('search').textContent).not.toContain('category'));
   });
 
+  it('hovering a card lights up its pin, and clicking a pin scrolls to its card', async () => {
+    search.mockResolvedValue(page([makeEvent(1), makeEvent(2)]));
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const user = userEvent.setup();
+    renderHome();
+    const card = (await screen.findByText('Event 2')).closest('li')!;
+    const map = screen.getByTestId('event-map');
+
+    await user.hover(card);
+    expect(map).toHaveAttribute('data-active', 'e2');
+    expect(card).toHaveClass('is-active');
+    await user.unhover(card);
+    expect(map).toHaveAttribute('data-active', '');
+
+    await user.click(screen.getByRole('button', { name: 'pin e1' }));
+    const first = screen.getByText('Event 1').closest('li')!;
+    expect(first).toHaveClass('is-active');
+    expect(scroll.mock.contexts[0]).toBe(first);
+  });
+
   it('reads filters from the URL', async () => {
     search.mockResolvedValue(page([makeEvent(1)]));
     renderHome('/?lat=19.1&lng=72.9&radiusKm=30&category=arts');

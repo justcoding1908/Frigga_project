@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { EventList } from '../components/EventList';
+import { cardId, EventList } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
 import { SearchFilters, type FilterValues } from '../components/SearchFilters';
 import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
@@ -19,6 +19,10 @@ export function Home() {
   const [params, setParams] = useSearchParams();
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  // A hovered card wins over the last clicked pin, so the two never light up at once.
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const activeId = hoveredId ?? selectedId;
 
   const lat = num(params.get('lat'), DEFAULT_CENTER.lat);
   const lng = num(params.get('lng'), DEFAULT_CENTER.lng);
@@ -76,6 +80,12 @@ export function Home() {
     update(changes);
   }
 
+  function selectPin(id: string) {
+    setSelectedId(id);
+    // 'nearest' leaves the page still when the card is already on screen.
+    document.getElementById(cardId(id))?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }
+
   function useMyLocation() {
     if (!navigator.geolocation) {
       setLocationError('Your browser does not support location.');
@@ -111,7 +121,7 @@ export function Home() {
         {/* The map comes first so that it sits above the list on narrow screens. */}
         <div className="search-results">
           <div className="search-map">
-            <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} />
+            <EventMap center={{ lat, lng }} radiusKm={radiusKm} events={events} activeId={activeId} onSelect={selectPin} />
           </div>
           <div className="search-list">
             {query.isError && (
@@ -135,7 +145,7 @@ export function Home() {
                 </div>
               </EmptyState>
             )}
-            {events.length > 0 && <EventList events={events} />}
+            {events.length > 0 && <EventList events={events} activeId={activeId} onHover={setHoveredId} />}
             {query.hasNextPage && (
               <p style={{ textAlign: 'center', marginTop: 'var(--space-4)' }}>
                 <button
