@@ -188,10 +188,6 @@ I used the **[Code0 VS Code extension](https://marketplace.visualstudio.com/item
 
 Venue coordinates are from OpenStreetMap. Photos are CC0 images from Wikimedia Commons ([credits](server/uploads/CREDITS.md)).
 
-## Payments
-
-Razorpay is supported in **test mode only**: put `rzp_test_` keys in `server/.env`. `PAYMENTS_MODE=simulated` shows a pretend payment window with Pay, Fail and Close buttons instead. In production the server refuses simulated payments unless `DEMO_MODE=true`.
-
 ## API
 
 All routes are under `/api`. Errors are `{ error, details? }`.
