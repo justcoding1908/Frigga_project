@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx src/scripts/seed.ts",
-    "explain": "tsx src/scripts/explain.ts"
+    "explain": "tsx src/scripts/explain.ts",
+    "check:seats": "tsx src/scripts/checkSeats.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
