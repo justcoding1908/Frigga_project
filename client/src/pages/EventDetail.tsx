@@ -1,28 +1,48 @@
-import { useParams } from 'react-router-dom';
-import { errorMessage } from '../api/client';
+import { AxiosError } from 'axios';
+import { Link, useParams } from 'react-router-dom';
 import { BookingButton, organizerId } from '../components/BookingButton';
 import { SeatsLabel } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
 import { EventQuestions } from '../components/EventQuestions';
 import { PhotoGallery } from '../components/PhotoGallery';
+import { EmptyState, ErrorState, SkeletonDetail } from '../components/States';
 import { useEvent } from '../hooks/queries';
 import { formatDateRange } from '../lib/dates';
 import { formatPrice } from '../lib/money';
 
 export function EventDetail() {
   const { id } = useParams();
-  const { data: event, isPending, error } = useEvent(id);
+  const { data: event, isPending, error, refetch } = useEvent(id);
 
-  if (error) {
+  // A deleted event, or a mistyped link: retrying won't help.
+  const status = error instanceof AxiosError ? error.response?.status : undefined;
+  if (status === 404 || status === 400) {
     return (
       <div className="page">
-        <p className="alert alert-error" role="alert">
-          {errorMessage(error)}
-        </p>
+        <EmptyState title="We couldn't find that event">
+          <p>It may have been removed, or the link is wrong.</p>
+          <Link className="btn btn-primary" to="/events">
+            Browse events
+          </Link>
+        </EmptyState>
       </div>
     );
   }
-  if (isPending) return <div className="page muted">Loading…</div>;
+  if (isPending && !error) {
+    return (
+      <div className="page">
+        <SkeletonDetail label="Loading event…" />
+      </div>
+    );
+  }
+  // A failed background refresh keeps showing the copy we already have.
+  if (!event) {
+    return (
+      <div className="page">
+        <ErrorState title="Could not load this event" error={error} onRetry={() => void refetch()} />
+      </div>
+    );
+  }
 
   const organizerName = typeof event.organizer === 'object' ? event.organizer.name : undefined;
 

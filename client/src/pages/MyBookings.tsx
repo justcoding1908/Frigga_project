@@ -5,6 +5,7 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { useCancelBooking, useMyBookings, useRefunds } from '../hooks/queries';
 import { formatDateTime } from '../lib/dates';
 import { formatPrice } from '../lib/money';
+import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
 
 const startTime = (b: MyBooking) => new Date(b.event.startsAt).getTime();
 
@@ -88,21 +89,20 @@ function Refunds() {
 }
 
 export function MyBookings() {
-  const { data, isPending, error } = useMyBookings();
+  const { data, isPending, error, refetch } = useMyBookings();
 
   return (
     <div className="page">
       <h1>My Bookings</h1>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {errorMessage(error)}
-        </p>
-      )}
-      {isPending && <p className="muted">Loading…</p>}
+      {error && <ErrorState title="Could not load your bookings" error={error} onRetry={() => void refetch()} />}
+      {isPending && <SkeletonCards label="Loading your bookings…" />}
       {data && data.length === 0 && (
-        <p className="empty">
-          You have no bookings yet. <Link to="/events">Find an event</Link>
-        </p>
+        <EmptyState title="You have no bookings yet" icon="dance">
+          <p>Your seats will show up here.</p>
+          <Link className="btn btn-primary" to="/events">
+            Find an event
+          </Link>
+        </EmptyState>
       )}
       {data && data.length > 0 && (
         <ul className="event-grid">

@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { errorMessage } from '../../api/client';
+import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useAttendees, useEvent } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
@@ -8,7 +8,7 @@ import { formatPrice } from '../../lib/money';
 export function Attendees() {
   const { id } = useParams();
   const event = useEvent(id);
-  const { data, isPending, error } = useAttendees(id);
+  const { data, isPending, error, refetch } = useAttendees(id);
 
   return (
     <div className="page">
@@ -19,13 +19,13 @@ export function Attendees() {
           {event.data.title} · {event.data.seatsBooked} of {event.data.capacity} seats booked
         </p>
       )}
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {errorMessage(error)}
-        </p>
+      {error && <ErrorState title="Could not load the attendees" error={error} onRetry={() => void refetch()} />}
+      {isPending && <SkeletonCards label="Loading attendees…" count={2} />}
+      {data && data.length === 0 && (
+        <EmptyState title="Nobody has booked this event yet." icon="community">
+          <p>Bookings will appear here as they come in.</p>
+        </EmptyState>
       )}
-      {isPending && <p className="muted">Loading…</p>}
-      {data && data.length === 0 && <p className="empty">Nobody has booked this event yet.</p>}
       {data && data.length > 0 && (
         <table className="card attendees">
           <thead>

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import type { EventItem } from '../../api/types';
 import { ConfirmButton } from '../../components/ConfirmButton';
+import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useDeleteEvent, useMyEvents } from '../../hooks/queries';
 import { formatDateTime } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
@@ -71,7 +72,7 @@ function Section({ title, events, started }: { title: string; events: EventItem[
 }
 
 export function Dashboard() {
-  const { data, isPending, error } = useMyEvents();
+  const { data, isPending, error, refetch } = useMyEvents();
   const { upcoming, past } = splitEvents(data ?? []);
 
   return (
@@ -82,13 +83,16 @@ export function Dashboard() {
           New event
         </Link>
       </div>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {errorMessage(error)}
-        </p>
+      {error && <ErrorState title="Could not load your events" error={error} onRetry={() => void refetch()} />}
+      {isPending && <SkeletonCards label="Loading your events…" />}
+      {data && data.length === 0 && (
+        <EmptyState title="You haven't created any events yet" icon="market">
+          <p>List your first one and people nearby can book it.</p>
+          <Link className="btn btn-primary" to="/organizer/events/new">
+            Create your first event
+          </Link>
+        </EmptyState>
       )}
-      {isPending && <p className="muted">Loading…</p>}
-      {data && data.length === 0 && <p className="empty">You haven't created any events yet.</p>}
       <Section title="Upcoming" events={upcoming} started={false} />
       <Section title="Past" events={past} started />
     </div>

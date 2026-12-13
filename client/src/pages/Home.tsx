@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { errorMessage } from '../api/client';
 import { EventList } from '../components/EventList';
 import { EventMap } from '../components/EventMap';
 import { SearchFilters, type FilterValues } from '../components/SearchFilters';
+import { EmptyState, ErrorState, SkeletonCards } from '../components/States';
 import { DEFAULT_CENTER, DEFAULT_RADIUS_KM } from '../config';
 import { useSearchEvents } from '../hooks/queries';
 import { dateToIso } from '../lib/dates';
@@ -115,13 +115,25 @@ export function Home() {
           </div>
           <div className="search-list">
             {query.isError && (
-              <p className="alert alert-error" role="alert">
-                {errorMessage(query.error)}
-              </p>
+              <ErrorState title="Could not load events" error={query.error} onRetry={() => void query.refetch()} />
             )}
-            {query.isPending && <p className="muted">Loading events…</p>}
+            {query.isPending && <SkeletonCards label="Loading events…" cover />}
             {query.isSuccess && events.length === 0 && (
-              <p className="empty">No upcoming events match these filters. Try a wider radius or different dates.</p>
+              <EmptyState title="No upcoming events match these filters" icon="music">
+                <p>Try a wider radius or different dates.</p>
+                <div className="empty-actions">
+                  {(category || from || to) && (
+                    <button type="button" className="btn btn-secondary" onClick={() => update({ category: '', from: '', to: '' })}>
+                      Clear filters
+                    </button>
+                  )}
+                  {radiusKm < 100 && (
+                    <button type="button" className="btn btn-primary" onClick={() => update({ radiusKm: '100' })}>
+                      Search within 100 km
+                    </button>
+                  )}
+                </div>
+              </EmptyState>
             )}
             {events.length > 0 && <EventList events={events} />}
             {query.hasNextPage && (
