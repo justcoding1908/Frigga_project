@@ -1,6 +1,7 @@
 import type { FilterQuery } from 'mongoose';
 import { Event, type EventAttrs } from '../models/Event';
 import { publishSeats } from './liveSeats';
+import { invalidateSearchCache } from './searchCache';
 
 /**
  * Takes a seat with one conditional update (seatsBooked < capacity). MongoDB applies the check
@@ -12,7 +13,11 @@ export async function claimSeat(eventId: unknown, extra: FilterQuery<EventAttrs>
     { $inc: { seatsBooked: 1 } },
     { new: true, projection: { capacity: 1, seatsBooked: 1 } },
   );
-  if (event) publishSeats(event);
+  if (event) {
+    // Cleared first, so a page that refetches on hearing the news gets the new count.
+    invalidateSearchCache();
+    publishSeats(event);
+  }
   return event;
 }
 
@@ -23,6 +28,10 @@ export async function releaseSeat(eventId: unknown) {
     { $inc: { seatsBooked: -1 } },
     { new: true, projection: { capacity: 1, seatsBooked: 1 } },
   );
-  if (event) publishSeats(event);
+  if (event) {
+    // Cleared first, so a page that refetches on hearing the news gets the new count.
+    invalidateSearchCache();
+    publishSeats(event);
+  }
   return event;
 }
