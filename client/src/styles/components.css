@@ -381,3 +381,7 @@
 .footer { margin-top: auto; padding: 0 var(--space-4) var(--space-4); background: var(--candy-strawberry); text-align: center; font-size: var(--text-sm); }
 .footer::before { content: ''; display: block; height: 16px; margin: 0 calc(-1 * var(--space-4)) var(--space-3); background: conic-gradient(var(--color-primary) 25%, var(--candy-bubblegum) 0 50%, var(--color-primary) 0 75%, var(--candy-bubblegum) 0) 0 0 / 16px 16px; }
 .footer p { margin: 0; }
+
+/* Demo accounts on the login page. */
+.demo-login { display: grid; gap: var(--space-2); max-width: 400px; margin: var(--space-4) 0; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.demo-login p { margin: 0; }

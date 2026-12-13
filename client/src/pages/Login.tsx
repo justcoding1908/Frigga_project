@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { DemoLogin } from '../components/DemoLogin';
 import { safeNext } from '../lib/nextPath';
 import { useTitle } from '../hooks/useTitle';
 
@@ -16,8 +17,7 @@ export function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function signIn(email: string, password: string) {
     setBusy(true);
     setError(null);
     try {
@@ -28,6 +28,11 @@ export function Login() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void signIn(email, password);
   }
 
   return (
@@ -54,6 +59,7 @@ export function Login() {
           Log in
         </button>
       </form>
+      <DemoLogin busy={busy} onPick={(demoEmail, demoPassword) => void signIn(demoEmail, demoPassword)} />
       <p>
         New here? <Link to={next ? `/register?next=${encodeURIComponent(next)}` : '/register'}>Create an account</Link>
       </p>
