@@ -1,7 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { EmptyState, ErrorState, SkeletonCards } from '../../components/States';
 import { useAttendees, useEvent } from '../../hooks/queries';
-import { formatDateTime } from '../../lib/dates';
+import { downloadCsv, slug, toCsv } from '../../lib/csv';
+import { formatDateTime, isoToLocalInput } from '../../lib/dates';
 import { formatPrice } from '../../lib/money';
 import { useTitle } from '../../hooks/useTitle';
 
@@ -12,10 +13,29 @@ export function Attendees() {
   useTitle(event.data ? `Attendees: ${event.data.title}` : 'Attendees');
   const { data, isPending, error, refetch } = useAttendees(id);
 
+  function download() {
+    const rows = (data ?? []).map((b) => [
+      b.user.name,
+      b.user.email,
+      // Sorts correctly in a spreadsheet, unlike the on-screen format.
+      isoToLocalInput(b.createdAt).replace('T', ' '),
+      b.amountPaid ?? 0,
+    ]);
+    const csv = toCsv([['Name', 'Email', 'Booked at', 'Paid (INR)'], ...rows]);
+    downloadCsv(`attendees-${slug(event.data?.title ?? 'event')}.csv`, csv);
+  }
+
   return (
     <div className="page">
       <Link to="/organizer">Back to my events</Link>
-      <h1>Attendees</h1>
+      <div className="page-header">
+        <h1>Attendees</h1>
+        {data && data.length > 0 && (
+          <button type="button" className="btn btn-secondary" onClick={download}>
+            Download CSV
+          </button>
+        )}
+      </div>
       {event.data && !error && (
         <p className="muted">
           {event.data.title} · {event.data.seatsBooked} of {event.data.capacity} seats booked
